@@ -3,15 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Limpiador de Ilustraciones</title>
+    <title>Suite de Restauración y Escalado de Ilustraciones</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=1.1" />
-    <link rel="icon" href="favicon.ico" type="image/x-icon" />
+    <link rel="stylesheet" href="css/style.css?v=2.0" />
+    <link rel="icon" href="img/favicon.ico" type="image/x-icon" />
   </head>
   <body>
     <!-- Pantalla de Carga de OpenCV.js -->
@@ -28,18 +28,49 @@
 
     <!-- Contenedor Principal -->
     <div class="main-container">
-      <header>
-        <h1>Limpiador de Ilustraciones Web</h1>
+      <header class="app-header">
+        <h1>Suite de Ilustraciones Web</h1>
         <p class="subtitle">
-          Limpieza de texto en portadas de novelas ligeras mediante alineación y
-          máscaras
+          Restauración de portadas mediante alineación y máscaras, y
+          súper-resolución Waifu2x por lotes 100% en el navegador
         </p>
+
+        <div class="mode-switcher" role="tablist" aria-label="Herramienta activa">
+          <button
+            type="button"
+            id="tab-cleaner"
+            class="mode-btn active"
+            data-mode="cleaner"
+            role="tab"
+            aria-selected="true"
+          >
+            <svg class="svg-icon-sm">
+              <use href="img/icons.svg#icon-mask"></use>
+            </svg>
+            Limpieza de Portadas
+          </button>
+          <button
+            type="button"
+            id="tab-upscaler"
+            class="mode-btn"
+            data-mode="upscaler"
+            role="tab"
+            aria-selected="false"
+          >
+            <svg class="svg-icon-sm">
+              <use href="img/icons.svg#icon-upscale"></use>
+            </svg>
+            Escalado por Lotes
+          </button>
+        </div>
       </header>
 
-      <!-- Sección de Entrada: Archivos -->
-      <section class="section card">
+      <!-- Sección 1: Carga de Imágenes -->
+      <section class="section card" id="section-input">
         <h2 class="section-title">1. Cargar Imágenes</h2>
-        <div class="dropzones-container">
+
+        <!-- Modo Limpieza: 3 dropzones fijas -->
+        <div class="dropzones-container" data-tool="cleaner">
           <!-- Dropzone Cover Original -->
           <div class="dropzone" id="dz-cover">
             <input
@@ -51,7 +82,7 @@
             <div class="dz-message">
               <span class="icon">
                 <svg class="svg-icon">
-                  <use href="icons.svg#icon-cover"></use>
+                  <use href="img/icons.svg#icon-cover"></use>
                 </svg>
               </span>
               <h3>Portada Original</h3>
@@ -65,7 +96,7 @@
               style="display: none"
             >
               <svg class="svg-icon-sm">
-                <use href="icons.svg#icon-trash"></use>
+                <use href="img/icons.svg#icon-trash"></use>
               </svg>
             </button>
           </div>
@@ -81,7 +112,7 @@
             <div class="dz-message">
               <span class="icon">
                 <svg class="svg-icon">
-                  <use href="icons.svg#icon-clean"></use>
+                  <use href="img/icons.svg#icon-clean"></use>
                 </svg>
               </span>
               <h3>Imagen Limpia (Sin Texto)</h3>
@@ -95,7 +126,7 @@
               style="display: none"
             >
               <svg class="svg-icon-sm">
-                <use href="icons.svg#icon-trash"></use>
+                <use href="img/icons.svg#icon-trash"></use>
               </svg>
             </button>
           </div>
@@ -111,7 +142,7 @@
             <div class="dz-message">
               <span class="icon">
                 <svg class="svg-icon">
-                  <use href="icons.svg#icon-mask"></use>
+                  <use href="img/icons.svg#icon-mask"></use>
                 </svg>
               </span>
               <h3>Máscara PNG</h3>
@@ -134,7 +165,7 @@
               style="display: none"
             >
               <svg class="svg-icon-sm">
-                <use href="icons.svg#icon-brush"></use>
+                <use href="img/icons.svg#icon-brush"></use>
               </svg>
             </button>
             <button
@@ -144,15 +175,37 @@
               style="display: none"
             >
               <svg class="svg-icon-sm">
-                <use href="icons.svg#icon-trash"></use>
+                <use href="img/icons.svg#icon-trash"></use>
               </svg>
             </button>
           </div>
         </div>
+
+        <!-- Modo Escalador: Dropzone múltiple -->
+        <div class="dropzones-container tool-hidden" data-tool="upscaler">
+          <div class="dropzone" id="dz-multiple">
+            <input
+              type="file"
+              id="input-images"
+              accept="image/*"
+              class="file-input"
+              multiple
+            />
+            <div class="dz-message">
+              <span class="icon">
+                <svg class="svg-icon">
+                  <use href="img/icons.svg#icon-upscale"></use>
+                </svg>
+              </span>
+              <h3>Arrastra aquí tus imágenes</h3>
+              <p>O haz clic para seleccionar archivos (soporta lotes)</p>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <!-- Sección de Parámetros -->
-      <section class="section card">
+      <!-- Sección 2: Parámetros de Procesamiento -->
+      <section class="section card" id="section-params">
         <div class="section-title-row">
           <h2 class="section-title">2. Parámetros de Procesamiento</h2>
           <button
@@ -160,15 +213,16 @@
             id="btn-open-guide"
             class="btn btn-secondary btn-sm"
           >
-            <svg class="svg-icon-sm" style="margin-right: 4px">
-              <use href="icons.svg#icon-info"></use>
+            <svg class="svg-icon-sm">
+              <use href="img/icons.svg#icon-info"></use>
             </svg>
             Guía de Opciones (?)
           </button>
         </div>
+
         <div class="parameters-grid">
-          <!-- Ajuste de Color -->
-          <div class="param-group">
+          <!-- Ajuste de Color (Limpieza) -->
+          <div class="param-group" data-tool="cleaner">
             <h3>Ajuste de Color</h3>
             <div class="control-row">
               <label class="checkbox-container">
@@ -183,7 +237,7 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
@@ -200,7 +254,7 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
@@ -218,7 +272,7 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
@@ -241,14 +295,14 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
           </div>
 
-          <!-- Fusión y Alineación -->
-          <div class="param-group">
+          <!-- Alineación y Bordes (Limpieza) -->
+          <div class="param-group" data-tool="cleaner">
             <h3>Alineación y Bordes</h3>
             <div class="control-row">
               <label class="checkbox-container">
@@ -263,7 +317,7 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
@@ -280,7 +334,7 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
@@ -297,7 +351,7 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
@@ -321,21 +375,55 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
           </div>
 
-          <!-- Optimización Waifu2x (Habilitado Client-Side) -->
-          <div class="param-group">
+          <!-- Resolución Objetivo (Escalado por Lotes) -->
+          <div class="param-group tool-hidden" data-tool="upscaler">
+            <h3>Resolución Objetivo</h3>
+            <div class="control-row">
+              <label for="param-target-res">Dimensión deseada:</label>
+              <div class="target-res-container">
+                <input
+                  type="number"
+                  id="param-target-res"
+                  value="1400"
+                  min="100"
+                  max="10000"
+                  class="target-res-input"
+                />
+                <span class="target-res-unit">px</span>
+                <button
+                  type="button"
+                  class="btn-info-icon"
+                  data-guide-target="guide-target-res"
+                  title="Detalles de Resolución"
+                >
+                  <svg class="svg-icon-xs">
+                    <use href="img/icons.svg#icon-info"></use>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <p class="target-res-hint">
+              Asegura el ancho mínimo en imágenes verticales y el alto mínimo en
+              horizontales. Si Waifu2x supera este valor, se ajusta con
+              <code>INTER_AREA</code>.
+            </p>
+          </div>
+
+          <!-- Optimización Waifu2x (Compartido) -->
+          <div class="param-group" id="param-group-waifu2x">
             <div class="group-header">
               <h3>Optimización Waifu2x</h3>
               <span class="badge badge-info" id="waifu2x-backend-badge"
                 >Acelerado por IA</span
               >
             </div>
-            <div class="control-row">
+            <div class="control-row" data-tool="cleaner">
               <label class="checkbox-container">
                 <input type="checkbox" id="param-waifu2x" />
                 <span class="checkmark"></span>
@@ -348,7 +436,7 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
@@ -366,7 +454,7 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
@@ -385,7 +473,7 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
@@ -404,21 +492,29 @@
                 title="Ver pros, contras y detalles"
               >
                 <svg class="svg-icon-xs">
-                  <use href="icons.svg#icon-info"></use>
+                  <use href="img/icons.svg#icon-info"></use>
                 </svg>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- Consola de Progreso / Mensajes -->
+        <!-- Consola de Progreso Compartida -->
         <div
           id="console-output"
           class="console-box"
           style="display: none"
         ></div>
 
-        <!-- Botón Procesar -->
+        <!-- Resumen de Lote (Escalador) -->
+        <div
+          id="summary-output"
+          class="summary-box tool-hidden"
+          data-tool="upscaler"
+          style="display: none"
+        ></div>
+
+        <!-- Acciones Principales -->
         <div class="action-container">
           <button
             type="button"
@@ -428,64 +524,99 @@
           >
             Procesar Imagen
           </button>
+          <button
+            type="button"
+            id="btn-download-batch"
+            class="btn btn-success btn-large tool-hidden"
+            data-tool="upscaler"
+            disabled
+          >
+            <svg class="svg-icon-sm">
+              <use href="img/icons.svg#icon-download"></use>
+            </svg>
+            Descargar
+          </button>
         </div>
       </section>
 
-      <!-- Sección del Resultado -->
+      <!-- Sección 3: Resultados (Adaptativa según modo) -->
       <section class="section card" id="section-result" style="display: none">
-        <h2 class="section-title">3. Comparación y Descarga</h2>
+        <!-- Vista Resultado Limpieza -->
+        <div id="result-cleaner" data-tool="cleaner">
+          <h2 class="section-title">3. Comparación y Descarga</h2>
 
-        <div class="result-actions">
-          <button
-            type="button"
-            id="btn-reset-view"
-            class="btn btn-secondary btn-sm"
-          >
-            <svg class="svg-icon-sm" style="margin-right: 4px">
-              <use href="icons.svg#icon-reset"></use>
-            </svg>
-            Restablecer Vista
-          </button>
-          <a
-            id="btn-download"
-            class="btn btn-success"
-            download="portada_limpia.jpg"
-          >
-            <svg class="svg-icon-sm" style="margin-right: 6px">
-              <use href="icons.svg#icon-download"></use>
-            </svg>
-            Descargar Resultado
-          </a>
-        </div>
-
-        <div class="viewer-instructions">
-          <span
-            ><svg
-              class="svg-icon-sm"
-              style="margin-right: 4px; vertical-align: middle"
+          <div class="cleaner-result-actions">
+            <button
+              type="button"
+              id="btn-reset-view"
+              class="btn btn-secondary btn-sm"
             >
-              <use href="icons.svg#icon-info"></use>
-            </svg>
-            Usa la rueda del mouse para hacer <strong>Zoom</strong> y arrastra
-            con el clic izquierdo para mover la imagen. Arrastra la barra
-            central para comparar.</span
-          >
+              <svg class="svg-icon-sm">
+                <use href="img/icons.svg#icon-reset"></use>
+              </svg>
+              Restablecer Vista
+            </button>
+            <a
+              id="btn-download-cleaner"
+              class="btn btn-success"
+              download="portada_limpia_restaurada.png"
+            >
+              <svg class="svg-icon-sm">
+                <use href="img/icons.svg#icon-download"></use>
+              </svg>
+              Descargar Resultado
+            </a>
+          </div>
+
+          <div class="viewer-instructions">
+            <span>
+              <svg class="svg-icon-sm">
+                <use href="img/icons.svg#icon-info"></use>
+              </svg>
+              Usa la rueda del mouse para hacer <strong>Zoom</strong> y arrastra
+              la imagen para moverla. Arrastra la barra central para comparar.
+            </span>
+          </div>
+
+          <div class="compare-viewer-outer">
+            <div class="compare-viewer" id="cleaner-compare-viewer">
+              <div class="viewer-pan-zoom" id="cleaner-viewer-pan-zoom">
+                <img
+                  id="cleaner-img-before"
+                  class="compare-img-before"
+                  src=""
+                  alt="Original"
+                />
+                <img
+                  id="cleaner-img-after"
+                  class="compare-img-after"
+                  src=""
+                  alt="Resultado"
+                />
+              </div>
+              <div class="compare-handle" id="cleaner-compare-handle">
+                <div class="handle-line"></div>
+                <div class="handle-button">↔</div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <!-- Contenedor del visor deslizante con zoom -->
-        <div class="compare-viewer-outer">
-          <div class="compare-viewer" id="compare-viewer">
-            <div class="viewer-pan-zoom" id="viewer-pan-zoom">
-              <!-- Imagen Original (Base) -->
-              <img id="img-result-before" src="" alt="Original" />
-              <!-- Imagen Limpia (Capa Superior Deslizable) -->
-              <img id="img-result-after" src="" alt="Resultado" />
-            </div>
-            <!-- Barra de deslizamiento central (Estática) -->
-            <div class="compare-handle" id="compare-handle">
-              <div class="handle-line"></div>
-              <div class="handle-button">↔</div>
-            </div>
+        <!-- Vista Resultado Escalado por Lotes -->
+        <div id="result-upscaler" class="tool-hidden" data-tool="upscaler">
+          <div class="section-title-row">
+            <h2 class="section-title">3. Imágenes</h2>
+            <button
+              type="button"
+              id="btn-clear-all"
+              class="btn btn-secondary btn-sm"
+              disabled
+            >
+              Eliminar todas
+            </button>
+          </div>
+          <div id="results-list" class="results-grid">
+            <p class="empty-results">No hay imágenes cargadas.</p>
           </div>
         </div>
       </section>
@@ -504,7 +635,6 @@
             eliminar. El resto del arte original se conservará intacto.
           </p>
 
-          <!-- Controles del editor -->
           <div class="editor-controls">
             <div class="control-row tools-row">
               <button
@@ -512,8 +642,8 @@
                 id="editor-tool-brush"
                 class="btn btn-primary btn-sm active"
               >
-                <svg class="svg-icon-sm" style="margin-right: 4px">
-                  <use href="icons.svg#icon-brush"></use>
+                <svg class="svg-icon-sm">
+                  <use href="img/icons.svg#icon-brush"></use>
                 </svg>
                 Pincel
               </button>
@@ -522,8 +652,8 @@
                 id="editor-tool-eraser"
                 class="btn btn-secondary btn-sm"
               >
-                <svg class="svg-icon-sm" style="margin-right: 4px">
-                  <use href="icons.svg#icon-eraser"></use>
+                <svg class="svg-icon-sm">
+                  <use href="img/icons.svg#icon-eraser"></use>
                 </svg>
                 Borrador
               </button>
@@ -532,8 +662,8 @@
                 id="editor-tool-pan"
                 class="btn btn-secondary btn-sm"
               >
-                <svg class="svg-icon-sm" style="margin-right: 4px">
-                  <use href="icons.svg#icon-pan"></use>
+                <svg class="svg-icon-sm">
+                  <use href="img/icons.svg#icon-pan"></use>
                 </svg>
                 Mover
               </button>
@@ -542,8 +672,8 @@
                 id="editor-clear"
                 class="btn btn-danger btn-sm"
               >
-                <svg class="svg-icon-sm" style="margin-right: 4px">
-                  <use href="icons.svg#icon-trash"></use>
+                <svg class="svg-icon-sm">
+                  <use href="img/icons.svg#icon-trash"></use>
                 </svg>
                 Limpiar Todo
               </button>
@@ -581,12 +711,9 @@
             </div>
           </div>
 
-          <!-- Canvas del editor -->
           <div class="editor-canvas-container">
             <div class="canvas-wrapper">
-              <!-- Canvas base que dibuja la imagen de fondo original -->
               <canvas id="editor-bg-canvas"></canvas>
-              <!-- Canvas superior donde se pinta la máscara -->
               <canvas id="editor-paint-canvas"></canvas>
             </div>
           </div>
@@ -624,7 +751,61 @@
       </div>
     </div>
 
-    <!-- MODAL: Guía de Parámetros -->
+    <!-- MODAL: Comparador Pantalla Completa (Escalado por Lotes) -->
+    <div id="compare-modal" class="modal">
+      <div class="modal-content compare-modal-content">
+        <div class="modal-header">
+          <h2 id="compare-title">Comparación</h2>
+          <div class="compare-modal-header-actions">
+            <button
+              type="button"
+              id="btn-modal-reset-view"
+              class="btn btn-secondary btn-sm"
+            >
+              <svg class="svg-icon-sm">
+                <use href="img/icons.svg#icon-reset"></use>
+              </svg>
+              Restablecer Vista
+            </button>
+            <span class="close-modal" id="compare-modal-close">&times;</span>
+          </div>
+        </div>
+        <div class="modal-body compare-modal-body">
+          <div class="compare-viewer-outer compare-viewer-outer-full">
+            <div class="compare-viewer" id="modal-compare-viewer">
+              <div class="viewer-pan-zoom" id="modal-viewer-pan-zoom">
+                <img
+                  id="modal-img-before"
+                  class="compare-img-before"
+                  src=""
+                  alt="Original"
+                />
+                <img
+                  id="modal-img-after"
+                  class="compare-img-after"
+                  src=""
+                  alt="Resultado"
+                />
+              </div>
+              <div class="compare-handle" id="modal-compare-handle">
+                <div class="handle-line"></div>
+                <div class="handle-button">↔</div>
+              </div>
+              <div class="compare-label compare-label-left">
+                <span class="label-title">Original</span><br />
+                <span id="compare-info-before"></span>
+              </div>
+              <div class="compare-label compare-label-right">
+                <span class="label-title">Procesada</span><br />
+                <span id="compare-info-after"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Guía de Parámetros (Contenido generado dinámicamente por js/guide.js) -->
     <div id="guide-modal" class="modal">
       <div class="modal-content guide-modal-content">
         <div class="modal-header">
@@ -632,320 +813,31 @@
           <span class="close-modal" id="guide-modal-close">&times;</span>
         </div>
         <div class="modal-body guide-modal-body">
-          <p class="modal-tip">
-            Haz clic en los detalles para entender pros, contras y usos
-            recomendados de cada opción.
-          </p>
-
-          <div class="guide-cards-container">
-            <!-- Categoría: Ajustes de Color -->
-            <div class="guide-category">
-              <h3 class="guide-category-title">Ajuste y Corrección de Color</h3>
-
-              <!-- Card Unificada: Color Match General vs Local -->
-              <div class="guide-card" id="guide-color-match">
-                <div class="guide-card-header">
-                  <h3>Modos de Ajuste de Color (General vs. Local)</h3>
-                  <span class="badge badge-recommended">Seleccionar uno</span>
-                </div>
-                <p class="guide-desc">
-                  Determina el área de referencia donde se analiza y corrige el
-                  color. Son opciones complementarias y mutuamente exclusivas.
-                </p>
-
-                <div class="guide-subgroup-container">
-                  <div class="guide-subcard" id="guide-color-match-sub">
-                    <div class="guide-subcard-title">
-                      <strong>1. Ajuste General (Color Match)</strong>
-                      <span class="badge badge-recommended">Por defecto</span>
-                    </div>
-                    <p class="guide-desc">
-                      Iguala la media y desviación estándar de color de toda la
-                      imagen limpia para coincidir con la portada original.
-                    </p>
-                    <div class="guide-tags">
-                      <div class="tag tag-pro">
-                        <strong>Pros:</strong> Corrige diferencias globales de
-                        brillo o tonalidad (más fría/cálida) causadas por la IA.
-                      </div>
-                      <div class="tag tag-con">
-                        <strong>Contras:</strong> En ilustraciones con fondos
-                        muy heterogéneos, puede alterar tonos fuera del texto.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="guide-subcard-divider"></div>
-
-                  <div class="guide-subcard" id="guide-color-local">
-                    <div class="guide-subcard-title">
-                      <strong>2. Ajuste Local (Dentro de Máscara)</strong>
-                    </div>
-                    <p class="guide-desc">
-                      Toma como referencia los píxeles del anillo adyacente al
-                      texto y aplica la corrección exclusivamente dentro de la
-                      máscara.
-                    </p>
-                    <div class="guide-tags">
-                      <div class="tag tag-pro">
-                        <strong>Pros:</strong> Preserva el 100% del arte
-                        original fuera del texto y fusiona el parche sobre el
-                        fondo inmediato.
-                      </div>
-                      <div class="tag tag-con">
-                        <strong>Contras:</strong> Requiere que el contorno del
-                        texto tenga píxeles sanos suficientes de muestra.
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card: Métodos de Ajuste -->
-              <div class="guide-card" id="guide-method">
-                <div class="guide-card-header">
-                  <h3>Método de Ajuste de Color (Stats, Reinhard, LUT)</h3>
-                </div>
-                <ul class="guide-list">
-                  <li>
-                    <strong>Estadísticas (Stats - RGB):</strong> Ajuste lineal
-                    rápido canal por canal. (Rápido, ideal para diferencias
-                    levemente uniformes).
-                  </li>
-                  <li>
-                    <strong>Reinhard (Espacio Lab):</strong> Ajuste en espacio
-                    perceptual Lab. (Separa brillo y color, evita quemar pieles
-                    o degradados).
-                  </li>
-                  <li>
-                    <strong>LUT (Histogram Matching):</strong> Igualación no
-                    lineal de la curva de histogramas. (Ideal cuando la IA
-                    alteró contraste o curvas de sombra).
-                  </li>
-                </ul>
-              </div>
-
-              <!-- Card: Dilación de Contexto -->
-              <div class="guide-card" id="guide-dilate">
-                <div class="guide-card-header">
-                  <h3>Dilación de Contexto (px)</h3>
-                </div>
-                <p class="guide-desc">
-                  Ancho en píxeles del anillo exterior alrededor del texto usado
-                  como muestra de referencia (Default: <code>20px</code>).
-                </p>
-                <div class="guide-tags">
-                  <div class="tag tag-pro">
-                    <strong>Recomendación:</strong> Aumentar (30-50px) para
-                    degradados amplios; reducir si hay otros dibujos pegados al
-                    texto.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Categoría: Alineación y Geometría -->
-            <div class="guide-category">
-              <h3 class="guide-category-title">
-                Alineación y Geometría por Homografía (IA)
-              </h3>
-
-              <!-- Card: Deformación por Homografía -->
-              <div class="guide-card" id="guide-homography">
-                <div class="guide-card-header">
-                  <h3>Deformación por Homografía (Alinear IA - Beta)</h3>
-                  <span class="badge badge-recommended"
-                    >Recomendado para IA</span
-                  >
-                </div>
-                <p class="guide-desc">
-                  Aplica una transformación proyectiva de perspectiva 3x3
-                  calculada mediante RANSAC sobre puntos clave ORB.
-                </p>
-                <div class="guide-tags">
-                  <div class="tag tag-pro">
-                    <strong>Pros:</strong> Encaja automáticamente cambios de
-                    zoom, escala o leve distorsión espacial creados por la IA.
-                  </div>
-                  <div class="tag tag-con">
-                    <strong>Contras:</strong> Desactivar solo si usas imágenes
-                    idénticas superpuestas 1:1.
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card: Priorizar Puntos Cercanos a Máscara -->
-              <div class="guide-card" id="guide-mask-priority">
-                <div class="guide-card-header">
-                  <h3>Priorizar Puntos Cercanos a Máscara (Beta)</h3>
-                  <span class="badge badge-recommended">Recomendado</span>
-                </div>
-                <p class="guide-desc">
-                  Filtra y prioriza los puntos de interés ORB ubicados en el
-                  área cercana a todas las regiones de la máscara.
-                </p>
-                <div class="guide-tags">
-                  <div class="tag tag-pro">
-                    <strong>Pros:</strong> Asegura precisión milimétrica de
-                    alineación exactamente en las zonas donde se sustituirá el
-                    texto.
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card: Permitir Fallback a Alineación Directa -->
-              <div class="guide-card" id="guide-fallback-direct">
-                <div class="guide-card-header">
-                  <h3>Permitir Fallback a Alineación Directa (1:1)</h3>
-                </div>
-                <p class="guide-desc">
-                  Permite sobreposición directa 1:1 sin perspectiva si la
-                  homografía detecta pocos puntos (Default: Desactivado).
-                </p>
-                <div class="guide-tags">
-                  <div class="tag tag-con">
-                    <strong>Advertencia:</strong> Mantener desmarcado al usar
-                    imágenes de IA, ya que el 1:1 desalineará el parche si hubo
-                    cambios de zoom.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Categoría: Suavizado y Bordes -->
-            <div class="guide-category">
-              <h3 class="guide-category-title">Suavizado y Bordes de Fusión</h3>
-
-              <!-- Card: Difuminado del Borde -->
-              <div class="guide-card" id="guide-blur">
-                <div class="guide-card-header">
-                  <h3>Difuminado del Borde (Blur px)</h3>
-                </div>
-                <p class="guide-desc">
-                  Radio de suavizado gaussiano aplicado al contorno de la
-                  máscara para fusión (Default: <code>4px</code>).
-                </p>
-                <div class="guide-tags">
-                  <div class="tag tag-pro">
-                    <strong>Recomendación:</strong> Aumentar (6-10px) si los
-                    bordes del parche se notan marcados; reducir si hay trazos
-                    finos cerca.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Categoría: Optimización por IA (Waifu2x Client-Side) -->
-            <div class="guide-category">
-              <h3 class="guide-category-title">
-                Optimización por IA (Waifu2x Client-Side)
-              </h3>
-
-              <!-- Card: Ejecutar Waifu2x -->
-              <div class="guide-card" id="guide-waifu2x-exec">
-                <div class="guide-card-header">
-                  <h3>Ejecutar Waifu2x en Imagen Limpia</h3>
-                  <span class="badge badge-recommended"
-                    >Recomendado para IA</span
-                  >
-                </div>
-                <p class="guide-desc">
-                  Aplica súper-resolución y eliminación de ruido en la versión
-                  limpia generada por IA antes de realizar la alineación y el
-                  reemplazo de texto sobre la portada original.
-                </p>
-                <div class="guide-tags">
-                  <div class="tag tag-pro">
-                    <strong>Pros:</strong> 100% Client-Side con aceleración
-                    WebGPU/WASM. Elimina artefactos de compresión y restaura
-                    trazos finos en arte de novelas ligeras.
-                  </div>
-                  <div class="tag tag-con">
-                    <strong>Contras:</strong> Añade unos segundos de cálculo
-                    según la resolución.
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card: Aumento de Resolución -->
-              <div class="guide-card" id="guide-waifu2x-scale">
-                <div class="guide-card-header">
-                  <h3>Aumento de Resolución (Escala 2x / 4x)</h3>
-                </div>
-                <p class="guide-desc">
-                  Multiplicador de dimensiones para escalar la imagen limpia.
-                </p>
-                <ul class="guide-list">
-                  <li>
-                    <strong>Ninguno (1x):</strong> Solo aplica eliminación de
-                    ruido sin modificar la resolución.
-                  </li>
-                  <li>
-                    <strong>2x (Recomendado):</strong> Duplica ancho y alto de
-                    la imagen (4 veces más píxeles). Equilibrio ideal entre
-                    velocidad y nitidez.
-                  </li>
-                  <li>
-                    <strong>4x:</strong> Cuadruplica dimensiones mediante
-                    pasadas secuenciales 2x. Ideal para impresiones o zooms
-                    exigentes.
-                  </li>
-                </ul>
-              </div>
-
-              <!-- Card: Reducción de Ruido -->
-              <div class="guide-card" id="guide-waifu2x-noise">
-                <div class="guide-card-header">
-                  <h3>Reducción de Ruido (Niveles 1, 2 y 3)</h3>
-                </div>
-                <p class="guide-desc">
-                  Nivel de eliminación de artefactos JPEG, compresión o
-                  distorsión de inpainting producida por motores de IA.
-                </p>
-                <ul class="guide-list">
-                  <li>
-                    <strong>Ninguno:</strong> Mantiene la textura y el grano
-                    original de la imagen.
-                  </li>
-                  <li>
-                    <strong>Nivel 1:</strong> Limpieza leve para imágenes de
-                    alta calidad con mínimo ruido.
-                  </li>
-                  <li>
-                    <strong>Nivel 2 (Recomendado):</strong> Eliminación
-                    equilibrada de artefactos sin perder detalle en líneas
-                    finas.
-                  </li>
-                  <li>
-                    <strong>Nivel 3:</strong> Limpieza intensa para imágenes con
-                    alto nivel de ruido o compresión visible.
-                  </li>
-                </ul>
-              </div>
-
-              <!-- Card: Modelo Waifu2x -->
-              <div class="guide-card" id="guide-waifu2x-model">
-                <div class="guide-card-header">
-                  <h3>
-                    Modelo Waifu2x (models-cunet vs models-upconv_7_anime)
-                  </h3>
-                </div>
-                <ul class="guide-list">
-                  <li>
-                    <strong>models-cunet (Recomendado):</strong> Modelo de red
-                    neuronal convolucional U-Net de alta precisión. Excelente en
-                    preservación de detalles, ojos, cabello y coloreado en
-                    novelas ligeras e ilustraciones.
-                  </li>
-                  <li>
-                    <strong>models-upconv_7_anime:</strong> Modelo clásico
-                    UpConv de 7 capas. Más ligero pero menos preciso en
-                    degradados complejos.
-                  </li>
-                </ul>
-              </div>
+          <div class="guide-top-bar">
+            <p class="modal-tip">
+              Entiende pros, contras y usos recomendados de cada opción.
+            </p>
+            <div class="guide-filter-group">
+              <button
+                type="button"
+                class="guide-filter-btn active"
+                data-guide-filter="current"
+              >
+                Modo actual
+              </button>
+              <button
+                type="button"
+                class="guide-filter-btn"
+                data-guide-filter="all"
+              >
+                Ver todas
+              </button>
             </div>
           </div>
+          <div
+            id="guide-cards-container"
+            class="guide-cards-container"
+          ></div>
         </div>
         <div class="modal-footer">
           <button type="button" id="guide-modal-accept" class="btn btn-primary">
@@ -955,13 +847,21 @@
       </div>
     </div>
 
-    <!-- UPNG.js y Pako para compresión máxima de PNG en 24-bit RGB (Nivel 9) -->
+    <!-- UPNG.js + Pako (PNG 24-bit) y JSZip (Empaquetado por lotes) -->
     <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/upng-js@2.1.0/UPNG.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
-    <!-- ONNX Runtime Web con soporte nativo WebGPU y WASM -->
+    <!-- ONNX Runtime Web con soporte WebGPU y WASM -->
     <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"></script>
-    <script src="waifu2x-engine.js?v=1.1.2"></script>
+    <script src="js/waifu2x-engine.js?v=2.0"></script>
+
+    <!-- Módulos de la aplicación -->
+    <script src="js/shared.js?v=2.0"></script>
+    <script src="js/guide.js?v=2.0"></script>
+    <script src="js/cleaner.js?v=2.0"></script>
+    <script src="js/upscaler.js?v=2.0"></script>
+
     <!-- OpenCV.js asíncrono -->
     <script
       async
@@ -969,6 +869,5 @@
       onload="onOpenCvReady()"
       onerror="onOpenCvError()"
     ></script>
-    <script src="app.js?v=1.1"></script>
   </body>
 </html>
