@@ -4,7 +4,7 @@
  * ==============================================================================
  * Gestiona la cola de imágenes múltiples, inferencia con Waifu2xEngine,
  * redimensionado exacto a resolución objetivo mediante OpenCV (INTER_AREA),
- * exportación lossless/JPG 100%, empaquetado ZIP y visor comparador modal.
+ * exportación lossless/JPG 100%, empaquetado ZIP y diálogo comparador modal.
  * ==============================================================================
  */
 
@@ -25,10 +25,10 @@ window.UpscalerTool = (function () {
     setupDropzone();
     setupCompareModal();
 
-    const btnDownload = document.getElementById("btn-download-batch");
+    const btnDownload = document.getElementById("btnDownloadBatch");
     if (btnDownload) btnDownload.addEventListener("click", downloadResults);
 
-    const btnClearAll = document.getElementById("btn-clear-all");
+    const btnClearAll = document.getElementById("btnClearAll");
     if (btnClearAll) btnClearAll.addEventListener("click", clearAllFiles);
 
     S.registerModule(MODE, {
@@ -36,10 +36,10 @@ window.UpscalerTool = (function () {
         if (activeMode !== MODE) return;
         S.setProcessHandler(processBatch);
 
-        const secResult = document.getElementById("section-result");
+        const secResult = document.getElementById("sectionResult");
         if (secResult) secResult.style.display = "block";
 
-        const summaryBox = document.getElementById("summary-output");
+        const summaryBox = document.getElementById("summaryOutput");
         if (summaryBox) {
           summaryBox.style.display = hasSummary ? "block" : "none";
         }
@@ -51,9 +51,9 @@ window.UpscalerTool = (function () {
 
   function syncButtonsState() {
     if (window.AppShared.getActiveMode() !== MODE) return;
-    const btnProcess = document.getElementById("btn-process");
-    const btnClear = document.getElementById("btn-clear-all");
-    const btnDownload = document.getElementById("btn-download-batch");
+    const btnProcess = document.getElementById("btnProcess");
+    const btnClear = document.getElementById("btnClearAll");
+    const btnDownload = document.getElementById("btnDownloadBatch");
 
     if (btnProcess) btnProcess.disabled = filesList.length === 0;
     if (btnClear) btnClear.disabled = filesList.length === 0;
@@ -65,8 +65,8 @@ window.UpscalerTool = (function () {
   // ────────────────────────────────────────────────────────────────────────────
 
   function setupDropzone() {
-    const dz = document.getElementById("dz-multiple");
-    const input = document.getElementById("input-images");
+    const dz = document.getElementById("dzMultiple");
+    const input = document.getElementById("inputImages");
     if (!dz || !input) return;
 
     dz.addEventListener("click", (e) => {
@@ -101,7 +101,7 @@ window.UpscalerTool = (function () {
     for (const file of newFiles) {
       if (file.type.startsWith("image/")) {
         filesList.push({
-          id: `file_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+          id: `file${Date.now()}${Math.floor(Math.random() * 10000)}`,
           file,
           name: file.name,
           size: file.size,
@@ -111,7 +111,7 @@ window.UpscalerTool = (function () {
     }
     processedResults = [];
     hasSummary = false;
-    const summaryBox = document.getElementById("summary-output");
+    const summaryBox = document.getElementById("summaryOutput");
     if (summaryBox) summaryBox.style.display = "none";
     renderFilesList();
   }
@@ -135,7 +135,7 @@ window.UpscalerTool = (function () {
     processedResults = [];
     hasSummary = false;
 
-    const summaryBox = document.getElementById("summary-output");
+    const summaryBox = document.getElementById("summaryOutput");
     if (summaryBox) summaryBox.style.display = "none";
 
     renderFilesList();
@@ -144,14 +144,14 @@ window.UpscalerTool = (function () {
 
   function renderFilesList() {
     const S = window.AppShared;
-    const resultsContainer = document.getElementById("results-list");
+    const resultsContainer = document.getElementById("resultsList");
     if (!resultsContainer) return;
 
     resultsContainer.innerHTML = "";
 
     if (filesList.length === 0) {
       const empty = document.createElement("p");
-      empty.className = "empty-results";
+      empty.className = "emptyResults";
       empty.textContent = "No hay imágenes cargadas.";
       resultsContainer.appendChild(empty);
       syncButtonsState();
@@ -160,36 +160,36 @@ window.UpscalerTool = (function () {
 
     filesList.forEach((item, idx) => {
       const row = document.createElement("div");
-      row.className = "result-item";
-      row.id = `item-row-${item.id}`;
+      row.className = "resultItem";
+      row.id = `itemRow${item.id}`;
 
       const thumb = document.createElement("img");
-      thumb.className = "result-thumb";
+      thumb.className = "resultThumb";
       thumb.src = item.previewUrl;
       thumb.alt = item.name;
 
       const info = document.createElement("div");
-      info.className = "result-info";
+      info.className = "resultInfo";
 
       const nameEl = document.createElement("div");
-      nameEl.className = "result-name";
+      nameEl.className = "resultName";
       nameEl.textContent = item.name;
 
       const metaEl = document.createElement("div");
-      metaEl.className = "result-meta";
-      metaEl.id = `meta-${item.id}`;
+      metaEl.className = "resultMeta";
+      metaEl.id = `meta${item.id}`;
       metaEl.textContent = `Pendiente de proceso (${S.formatBytes(item.size)})`;
 
       info.appendChild(nameEl);
       info.appendChild(metaEl);
 
       const actionsEl = document.createElement("div");
-      actionsEl.className = "batch-item-actions";
-      actionsEl.id = `actions-${item.id}`;
+      actionsEl.className = "batchItemActions";
+      actionsEl.id = `actions${item.id}`;
 
       const btnRemove = document.createElement("button");
       btnRemove.type = "button";
-      btnRemove.className = "btn btn-danger btn-sm";
+      btnRemove.className = "btn btnDangerSoft btnSm";
       btnRemove.textContent = "Eliminar";
       btnRemove.addEventListener("click", () => removeOriginalFile(idx));
       actionsEl.appendChild(btnRemove);
@@ -222,12 +222,12 @@ window.UpscalerTool = (function () {
       revokeItemUrls(removedFile);
     }
 
-    const row = document.getElementById(`item-row-${fileId}`);
+    const row = document.getElementById(`itemRow${fileId}`);
     if (row) row.remove();
 
     if (filesList.length === 0) {
       hasSummary = false;
-      const summaryBox = document.getElementById("summary-output");
+      const summaryBox = document.getElementById("summaryOutput");
       if (summaryBox) summaryBox.style.display = "none";
       renderFilesList();
       return;
@@ -235,7 +235,7 @@ window.UpscalerTool = (function () {
 
     if (processedResults.length === 0) {
       hasSummary = false;
-      const summaryBox = document.getElementById("summary-output");
+      const summaryBox = document.getElementById("summaryOutput");
       if (summaryBox) summaryBox.style.display = "none";
     }
 
@@ -273,9 +273,9 @@ window.UpscalerTool = (function () {
       return;
     }
 
-    const btnProcess = document.getElementById("btn-process");
-    const btnDownload = document.getElementById("btn-download-batch");
-    const btnClear = document.getElementById("btn-clear-all");
+    const btnProcess = document.getElementById("btnProcess");
+    const btnDownload = document.getElementById("btnDownloadBatch");
+    const btnClear = document.getElementById("btnClearAll");
 
     if (btnProcess) btnProcess.disabled = true;
     if (btnDownload) btnDownload.disabled = true;
@@ -289,22 +289,20 @@ window.UpscalerTool = (function () {
       MODE,
     );
 
-    const targetResInput = document.getElementById("param-target-res");
+    const targetResInput = document.getElementById("paramTargetRes");
     const targetRes = Math.max(
       100,
       parseInt(targetResInput?.value || "1400", 10) || 1400,
     );
-    const wScale =
-      document.getElementById("param-waifu2x-scale")?.value || "2x";
-    const wNoise =
-      document.getElementById("param-waifu2x-noise")?.value || "2";
+    const wScale = document.getElementById("paramWaifu2xScale")?.value || "2x";
+    const wNoise = document.getElementById("paramWaifu2xNoise")?.value || "2";
     const wModel =
-      document.getElementById("param-waifu2x-model")?.value || "cunet";
+      document.getElementById("paramWaifu2xModel")?.value || "cunet";
 
     processedResults.forEach(revokeResultUrls);
     processedResults = [];
     hasSummary = false;
-    const summaryBox = document.getElementById("summary-output");
+    const summaryBox = document.getElementById("summaryOutput");
     if (summaryBox) summaryBox.style.display = "none";
 
     let totalOriginalSize = 0;
@@ -313,8 +311,8 @@ window.UpscalerTool = (function () {
     try {
       for (let i = 0; i < filesList.length; i++) {
         const item = filesList[i];
-        const metaDiv = document.getElementById(`meta-${item.id}`);
-        const actionsDiv = document.getElementById(`actions-${item.id}`);
+        const metaDiv = document.getElementById(`meta${item.id}`);
+        const actionsDiv = document.getElementById(`actions${item.id}`);
 
         if (metaDiv) metaDiv.innerHTML = "<strong>Procesando...</strong>";
         if (actionsDiv) actionsDiv.innerHTML = "";
@@ -442,7 +440,11 @@ window.UpscalerTool = (function () {
             }
 
             wasProcessed = true;
-            S.log(`Downscale completado a: ${finalW}x${finalH}`, "success", MODE);
+            S.log(
+              `Downscale completado a: ${finalW}x${finalH}`,
+              "success",
+              MODE,
+            );
           } else {
             S.log(
               `La dimensión (${relevantWaifuDim}px) es <= al objetivo (${targetRes}px). No se requiere downscale.`,
@@ -522,7 +524,7 @@ window.UpscalerTool = (function () {
           processedResults.push(resData);
 
           const imgThumb = document.querySelector(
-            `#item-row-${item.id} .result-thumb`,
+            `#itemRow${item.id} .resultThumb`,
           );
           if (imgThumb) imgThumb.src = finalDataUrl;
 
@@ -543,22 +545,22 @@ window.UpscalerTool = (function () {
             finalResStrong.textContent = resData.finalRes;
             metaDiv.appendChild(finalResStrong);
             metaDiv.appendChild(
-              document.createTextNode(
-                ` (${S.formatBytes(resData.finalSize)})`,
-              ),
+              document.createTextNode(` (${S.formatBytes(resData.finalSize)})`),
             );
           }
 
           if (actionsDiv) {
             const btnCompare = document.createElement("button");
             btnCompare.type = "button";
-            btnCompare.className = "btn btn-secondary btn-sm";
+            btnCompare.className = "btn btnSecondary btnSm";
             btnCompare.textContent = "Comparar";
-            btnCompare.addEventListener("click", () => openCompareModal(resData));
+            btnCompare.addEventListener("click", () =>
+              openCompareModal(resData),
+            );
 
             const btnDelete = document.createElement("button");
             btnDelete.type = "button";
-            btnDelete.className = "btn btn-danger btn-sm";
+            btnDelete.className = "btn btnDangerSoft btnSm";
             btnDelete.textContent = "Eliminar";
             btnDelete.addEventListener("click", () => removeResult(item.id));
 
@@ -570,14 +572,14 @@ window.UpscalerTool = (function () {
           if (metaDiv) {
             metaDiv.innerHTML = "";
             const errSpan = document.createElement("span");
-            errSpan.className = "result-error";
+            errSpan.className = "resultError";
             errSpan.textContent = "Error al procesar";
             metaDiv.appendChild(errSpan);
           }
           if (actionsDiv) {
             const btnDelete = document.createElement("button");
             btnDelete.type = "button";
-            btnDelete.className = "btn btn-danger btn-sm";
+            btnDelete.className = "btn btnDangerSoft btnSm";
             btnDelete.textContent = "Eliminar";
             btnDelete.addEventListener("click", () => removeResult(item.id));
             actionsDiv.appendChild(btnDelete);
@@ -589,11 +591,11 @@ window.UpscalerTool = (function () {
 
       if (summaryBox) {
         summaryBox.innerHTML = `
-          <div class="summary-stats">
-            <div class="summary-stat-item">Procesadas: <strong class="summary-success">${processedResults.length}</strong> / ${filesList.length}</div>
-            <div class="summary-stat-item">Objetivo: <strong>${targetRes}px</strong></div>
-            <div class="summary-stat-item">Original: <strong>${S.formatBytes(totalOriginalSize)}</strong></div>
-            <div class="summary-stat-item">Final: <strong>${S.formatBytes(totalFinalSize)}</strong></div>
+          <div class="summaryStats">
+            <div class="summaryStatItem">Procesadas: <strong class="summarySuccess">${processedResults.length}</strong> / ${filesList.length}</div>
+            <div class="summaryStatItem">Objetivo: <strong>${targetRes}px</strong></div>
+            <div class="summaryStatItem">Original: <strong>${S.formatBytes(totalOriginalSize)}</strong></div>
+            <div class="summaryStatItem">Final: <strong>${S.formatBytes(totalFinalSize)}</strong></div>
           </div>
         `;
         hasSummary = true;
@@ -629,7 +631,7 @@ window.UpscalerTool = (function () {
       return;
     }
 
-    const btnDownload = document.getElementById("btn-download-batch");
+    const btnDownload = document.getElementById("btnDownloadBatch");
     if (btnDownload) btnDownload.disabled = true;
     S.log("Empaquetando imágenes en archivo ZIP...", "info", MODE);
     await S.yieldToUI(10);
@@ -659,37 +661,34 @@ window.UpscalerTool = (function () {
 
   function setupCompareModal() {
     const S = window.AppShared;
-    const modal = document.getElementById("compare-modal");
-    const btnClose = document.getElementById("compare-modal-close");
+    const modal = document.getElementById("compareModal");
+    const btnClose = document.getElementById("compareModalClose");
 
     modalViewer = S.createCompareViewer({
-      viewerEl: document.getElementById("modal-compare-viewer"),
-      panZoomEl: document.getElementById("modal-viewer-pan-zoom"),
-      handleEl: document.getElementById("modal-compare-handle"),
-      imgBeforeEl: document.getElementById("modal-img-before"),
-      imgAfterEl: document.getElementById("modal-img-after"),
-      resetBtnEl: document.getElementById("btn-modal-reset-view"),
+      viewerEl: document.getElementById("modalCompareViewer"),
+      panZoomEl: document.getElementById("modalViewerPanZoom"),
+      handleEl: document.getElementById("modalCompareHandle"),
+      imgBeforeEl: document.getElementById("modalImgBefore"),
+      imgAfterEl: document.getElementById("modalImgAfter"),
+      resetBtnEl: document.getElementById("btnModalResetView"),
     });
 
     const close = () => {
-      if (modal) modal.style.display = "none";
+      if (modal) S.closeDialog(modal);
       activeModalRes = null;
     };
 
     if (btnClose) btnClose.addEventListener("click", close);
-
-    window.addEventListener("click", (e) => {
-      if (e.target === modal) close();
-    });
-
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modal && modal.style.display === "flex") {
-        close();
-      }
-    });
+    S.bindDialogDismiss(modal, close);
 
     window.addEventListener("resize", () => {
-      if (modal && modal.style.display === "flex" && activeModalRes && modalViewer) {
+      if (
+        modal &&
+        modal.open &&
+        !modal.classList.contains("isClosing") &&
+        activeModalRes &&
+        modalViewer
+      ) {
         modalViewer.fitAndCenter(0.95);
       }
     });
@@ -697,10 +696,10 @@ window.UpscalerTool = (function () {
 
   function openCompareModal(res) {
     const S = window.AppShared;
-    const modal = document.getElementById("compare-modal");
-    const title = document.getElementById("compare-title");
-    const infoBefore = document.getElementById("compare-info-before");
-    const infoAfter = document.getElementById("compare-info-after");
+    const modal = document.getElementById("compareModal");
+    const title = document.getElementById("compareTitle");
+    const infoBefore = document.getElementById("compareInfoBefore");
+    const infoAfter = document.getElementById("compareInfoAfter");
 
     if (!modal || !res) return;
 
@@ -713,7 +712,7 @@ window.UpscalerTool = (function () {
       infoAfter.innerHTML = `${res.finalRes} &bull; ${S.formatBytes(res.finalSize)}`;
     }
 
-    modal.style.display = "flex";
+    S.openDialog(modal);
 
     requestAnimationFrame(() => {
       if (modalViewer) {

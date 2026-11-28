@@ -50,12 +50,12 @@ window.CleanerTool = (function () {
     setupKeyboardShortcuts();
 
     resultViewer = S.createCompareViewer({
-      viewerEl: document.getElementById("cleaner-compare-viewer"),
-      panZoomEl: document.getElementById("cleaner-viewer-pan-zoom"),
-      handleEl: document.getElementById("cleaner-compare-handle"),
-      imgBeforeEl: document.getElementById("cleaner-img-before"),
-      imgAfterEl: document.getElementById("cleaner-img-after"),
-      resetBtnEl: document.getElementById("btn-reset-view"),
+      viewerEl: document.getElementById("cleanerCompareViewer"),
+      panZoomEl: document.getElementById("cleanerViewerPanZoom"),
+      handleEl: document.getElementById("cleanerCompareHandle"),
+      imgBeforeEl: document.getElementById("cleanerImgBefore"),
+      imgAfterEl: document.getElementById("cleanerImgAfter"),
+      resetBtnEl: document.getElementById("btnResetView"),
     });
 
     S.registerModule(MODE, {
@@ -72,7 +72,7 @@ window.CleanerTool = (function () {
   }
 
   function syncResultVisibility() {
-    const secResult = document.getElementById("section-result");
+    const secResult = document.getElementById("sectionResult");
     if (secResult && window.AppShared.getActiveMode() === MODE) {
       secResult.style.display = hasResult ? "block" : "none";
     }
@@ -80,7 +80,7 @@ window.CleanerTool = (function () {
 
   function checkReadyToProcess() {
     if (window.AppShared.getActiveMode() !== MODE) return;
-    const btn = document.getElementById("btn-process");
+    const btn = document.getElementById("btnProcess");
     if (btn) {
       btn.disabled = !(imgOriginal && imgClean && imgMask);
     }
@@ -92,8 +92,13 @@ window.CleanerTool = (function () {
 
   function setupKeyboardShortcuts() {
     window.addEventListener("keydown", (e) => {
-      const modal = document.getElementById("mask-modal");
-      const isModalOpen = modal && modal.style.display === "flex";
+      const modal = document.getElementById("maskModal");
+      const confirmModal = document.getElementById("confirmModal");
+      const isModalOpen =
+        modal &&
+        modal.open &&
+        !modal.classList.contains("isClosing") &&
+        !(confirmModal && confirmModal.open);
       if (!isModalOpen) return;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -119,8 +124,8 @@ window.CleanerTool = (function () {
     window.addEventListener("keyup", (e) => {
       if (e.code === "Space") {
         spacePressed = false;
-        const modal = document.getElementById("mask-modal");
-        if (modal && modal.style.display === "flex") {
+        const modal = document.getElementById("maskModal");
+        if (modal && modal.open && !modal.classList.contains("isClosing")) {
           updateCursor();
         }
       }
@@ -163,25 +168,25 @@ window.CleanerTool = (function () {
   // ────────────────────────────────────────────────────────────────────────────
 
   function setupDropzones() {
-    const dropzoneIds = ["dz-cover", "dz-clean", "dz-mask"];
+    const dropzoneIds = ["dzCover", "dzClean", "dzMask"];
 
     dropzoneIds.forEach((id) => {
       const dz = document.getElementById(id);
       if (!dz) return;
-      const input = dz.querySelector(".file-input");
+      const input = dz.querySelector(".fileInput");
 
       dz.addEventListener("click", (e) => {
         if (
           e.target.closest("button") ||
-          e.target.closest(".btn-remove-file") ||
-          e.target.closest(".btn-edit-mask")
+          e.target.closest(".btnRemoveFile") ||
+          e.target.closest(".btnEditMask")
         ) {
           return;
         }
         input.click();
       });
 
-      const btnRemove = dz.querySelector(".btn-remove-file");
+      const btnRemove = dz.querySelector(".btnRemoveFile");
       if (btnRemove) {
         btnRemove.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -227,26 +232,26 @@ window.CleanerTool = (function () {
       const img = new Image();
       img.onload = () => {
         const dz = document.getElementById(dzId);
-        const preview = dz.querySelector(".dz-preview");
+        const preview = dz.querySelector(".dzPreview");
         preview.innerHTML = "";
         preview.appendChild(img.cloneNode(true));
         preview.style.display = "block";
 
-        const btnRemove = dz.querySelector(".btn-remove-file");
+        const btnRemove = dz.querySelector(".btnRemoveFile");
         if (btnRemove) btnRemove.style.display = "flex";
 
-        if (dzId === "dz-cover") {
+        if (dzId === "dzCover") {
           imgOriginal = img;
-          const btnPaint = document.getElementById("btn-paint-mask");
+          const btnPaint = document.getElementById("btnPaintMask");
           if (btnPaint) btnPaint.disabled = false;
           S.log("Portada original cargada.", "info", MODE);
-        } else if (dzId === "dz-clean") {
+        } else if (dzId === "dzClean") {
           imgClean = img;
           S.log("Imagen limpia cargada.", "info", MODE);
-        } else if (dzId === "dz-mask") {
+        } else if (dzId === "dzMask") {
           imgMask = img;
           S.log("Máscara externa cargada.", "info", MODE);
-          const btnEdit = dz.querySelector(".btn-edit-mask");
+          const btnEdit = dz.querySelector(".btnEditMask");
           if (btnEdit) btnEdit.style.display = "flex";
         }
 
@@ -262,9 +267,9 @@ window.CleanerTool = (function () {
     const dz = document.getElementById(dzId);
     if (!dz) return;
 
-    const input = dz.querySelector(".file-input");
-    const preview = dz.querySelector(".dz-preview");
-    const btnRemove = dz.querySelector(".btn-remove-file");
+    const input = dz.querySelector(".fileInput");
+    const preview = dz.querySelector(".dzPreview");
+    const btnRemove = dz.querySelector(".btnRemoveFile");
 
     if (input) input.value = "";
     if (preview) {
@@ -273,17 +278,17 @@ window.CleanerTool = (function () {
     }
     if (btnRemove) btnRemove.style.display = "none";
 
-    if (dzId === "dz-cover") {
+    if (dzId === "dzCover") {
       imgOriginal = null;
-      const btnPaint = document.getElementById("btn-paint-mask");
+      const btnPaint = document.getElementById("btnPaintMask");
       if (btnPaint) btnPaint.disabled = true;
       S.log("Portada original eliminada.", "info", MODE);
-    } else if (dzId === "dz-clean") {
+    } else if (dzId === "dzClean") {
       imgClean = null;
       S.log("Imagen limpia eliminada.", "info", MODE);
-    } else if (dzId === "dz-mask") {
+    } else if (dzId === "dzMask") {
       imgMask = null;
-      const btnEdit = dz.querySelector(".btn-edit-mask");
+      const btnEdit = dz.querySelector(".btnEditMask");
       if (btnEdit) btnEdit.style.display = "none";
       S.log("Máscara eliminada.", "info", MODE);
     }
@@ -297,8 +302,8 @@ window.CleanerTool = (function () {
 
   function setupParameters() {
     const sliders = [
-      { id: "param-dilate", valId: "val-dilate" },
-      { id: "param-blur", valId: "val-blur" },
+      { id: "paramDilate", valId: "valDilate" },
+      { id: "paramBlur", valId: "valBlur" },
     ];
 
     sliders.forEach((s) => {
@@ -311,8 +316,8 @@ window.CleanerTool = (function () {
       }
     });
 
-    const colorMatch = document.getElementById("param-color-match");
-    const colorLocal = document.getElementById("param-color-local");
+    const colorMatch = document.getElementById("paramColorMatch");
+    const colorLocal = document.getElementById("paramColorLocal");
 
     if (colorMatch && colorLocal) {
       colorMatch.addEventListener("change", () => {
@@ -330,22 +335,23 @@ window.CleanerTool = (function () {
 
   function setupMaskEditor() {
     const S = window.AppShared;
-    const btnPaint = document.getElementById("btn-paint-mask");
-    const btnClose = document.getElementById("modal-close");
-    const btnCancel = document.getElementById("editor-cancel");
-    const btnSave = document.getElementById("editor-save");
-    const btnClear = document.getElementById("editor-clear");
+    const modal = document.getElementById("maskModal");
+    const btnPaint = document.getElementById("btnPaintMask");
+    const btnClose = document.getElementById("maskModalClose");
+    const btnCancel = document.getElementById("editorCancel");
+    const btnSave = document.getElementById("editorSave");
+    const btnClear = document.getElementById("editorClear");
 
-    bgCanvas = document.getElementById("editor-bg-canvas");
-    paintCanvas = document.getElementById("editor-paint-canvas");
+    bgCanvas = document.getElementById("editorBgCanvas");
+    paintCanvas = document.getElementById("editorPaintCanvas");
     if (!paintCanvas || !bgCanvas) return;
     ctxPaint = paintCanvas.getContext("2d");
 
-    const editorContainer = document.querySelector(".editor-canvas-container");
-    let brushCursor = document.getElementById("editor-brush-cursor");
+    const editorContainer = document.querySelector(".editorCanvasContainer");
+    let brushCursor = document.getElementById("editorBrushCursor");
     if (!brushCursor && editorContainer) {
       brushCursor = document.createElement("div");
-      brushCursor.id = "editor-brush-cursor";
+      brushCursor.id = "editorBrushCursor";
       editorContainer.appendChild(brushCursor);
     }
 
@@ -356,7 +362,7 @@ window.CleanerTool = (function () {
       });
     }
 
-    const btnEditMask = document.getElementById("btn-edit-mask");
+    const btnEditMask = document.getElementById("btnEditMask");
     if (btnEditMask) {
       btnEditMask.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -367,13 +373,14 @@ window.CleanerTool = (function () {
 
     if (btnClose) btnClose.addEventListener("click", closeModal);
     if (btnCancel) btnCancel.addEventListener("click", closeModal);
+    if (modal) S.bindDialogDismiss(modal, closeModal);
 
     if (btnSave) {
       btnSave.addEventListener("click", () => {
         const dataURL = paintCanvas.toDataURL("image/png");
         const img = new Image();
         img.onload = () => {
-          const preview = document.getElementById("preview-mask");
+          const preview = document.getElementById("previewMask");
           if (preview) {
             preview.innerHTML = "";
             preview.appendChild(img.cloneNode(true));
@@ -384,9 +391,9 @@ window.CleanerTool = (function () {
           S.log("Máscara generada en el editor.", "success", MODE);
           checkReadyToProcess();
 
-          const btnRemove = document.querySelector("#dz-mask .btn-remove-file");
+          const btnRemove = document.querySelector("#dzMask .btnRemoveFile");
           if (btnRemove) btnRemove.style.display = "flex";
-          const btnEdit = document.querySelector("#dz-mask .btn-edit-mask");
+          const btnEdit = document.querySelector("#dzMask .btnEditMask");
           if (btnEdit) btnEdit.style.display = "flex";
 
           closeModal();
@@ -407,24 +414,24 @@ window.CleanerTool = (function () {
       });
     }
 
-    const btnBrush = document.getElementById("editor-tool-brush");
-    const btnEraser = document.getElementById("editor-tool-eraser");
-    const btnPan = document.getElementById("editor-tool-pan");
-    const brushSizeSlider = document.getElementById("editor-brush-size");
-    const brushSizeVal = document.getElementById("editor-val-brush-size");
-    const brushPreview = document.getElementById("brush-preview");
-    const opacitySlider = document.getElementById("editor-opacity");
-    const opacityVal = document.getElementById("editor-val-opacity");
+    const btnBrush = document.getElementById("editorToolBrush");
+    const btnEraser = document.getElementById("editorToolEraser");
+    const btnPan = document.getElementById("editorToolPan");
+    const brushSizeSlider = document.getElementById("editorBrushSize");
+    const brushSizeVal = document.getElementById("editorValBrushSize");
+    const brushPreview = document.getElementById("brushPreview");
+    const opacitySlider = document.getElementById("editorOpacity");
+    const opacityVal = document.getElementById("editorValOpacity");
 
     function setActiveToolButton(activeBtn) {
       [btnBrush, btnEraser, btnPan].forEach((btn) => {
         if (!btn) return;
         if (btn === activeBtn) {
-          btn.classList.add("active", "btn-primary");
-          btn.classList.remove("btn-secondary");
+          btn.classList.add("active", "btnPrimary");
+          btn.classList.remove("btnSecondary");
         } else {
-          btn.classList.remove("active", "btn-primary");
-          btn.classList.add("btn-secondary");
+          btn.classList.remove("active", "btnPrimary");
+          btn.classList.add("btnSecondary");
         }
       });
     }
@@ -669,11 +676,12 @@ window.CleanerTool = (function () {
   }
 
   function openMaskModal() {
-    const modal = document.getElementById("mask-modal");
-    const container = document.querySelector(".editor-canvas-container");
+    const S = window.AppShared;
+    const modal = document.getElementById("maskModal");
+    const container = document.querySelector(".editorCanvasContainer");
     if (!modal || !container || !imgOriginal) return;
 
-    modal.style.display = "flex";
+    S.openDialog(modal);
     undoStack = [];
 
     const imgWidth = imgOriginal.naturalWidth;
@@ -770,33 +778,33 @@ window.CleanerTool = (function () {
       }
     }
 
-    const brushSizeElem = document.getElementById("editor-brush-size");
+    const brushSizeElem = document.getElementById("editorBrushSize");
     if (brushSizeElem) brushSize = parseInt(brushSizeElem.value, 10);
-    const brushPreview = document.getElementById("brush-preview");
+    const brushPreview = document.getElementById("brushPreview");
     if (brushPreview) {
       const visualSize = Math.max(2, (brushSize / 100) * 46);
       brushPreview.style.width = `${visualSize}px`;
       brushPreview.style.height = `${visualSize}px`;
     }
 
-    const opacitySlider = document.getElementById("editor-opacity");
-    const opacityVal = document.getElementById("editor-val-opacity");
+    const opacitySlider = document.getElementById("editorOpacity");
+    const opacityVal = document.getElementById("editorValOpacity");
     if (opacitySlider) opacitySlider.value = 0.7;
     if (opacityVal) opacityVal.innerText = "0.7";
     paintCanvas.style.opacity = 0.7;
 
-    const btnBrush = document.getElementById("editor-tool-brush");
-    const btnEraser = document.getElementById("editor-tool-eraser");
-    const btnPan = document.getElementById("editor-tool-pan");
+    const btnBrush = document.getElementById("editorToolBrush");
+    const btnEraser = document.getElementById("editorToolEraser");
+    const btnPan = document.getElementById("editorToolPan");
     currentTool = "brush";
     [btnBrush, btnEraser, btnPan].forEach((btn) => {
       if (!btn) return;
       if (btn === btnBrush) {
-        btn.classList.add("active", "btn-primary");
-        btn.classList.remove("btn-secondary");
+        btn.classList.add("active", "btnPrimary");
+        btn.classList.remove("btnSecondary");
       } else {
-        btn.classList.remove("active", "btn-primary");
-        btn.classList.add("btn-secondary");
+        btn.classList.remove("active", "btnPrimary");
+        btn.classList.add("btnSecondary");
       }
     });
 
@@ -811,14 +819,14 @@ window.CleanerTool = (function () {
   }
 
   function closeModal() {
-    const modal = document.getElementById("mask-modal");
-    if (modal) modal.style.display = "none";
-    const brushCursor = document.getElementById("editor-brush-cursor");
+    const modal = document.getElementById("maskModal");
+    if (modal) window.AppShared.closeDialog(modal);
+    const brushCursor = document.getElementById("editorBrushCursor");
     if (brushCursor) brushCursor.style.display = "none";
   }
 
   function getMousePos(e) {
-    const container = document.querySelector(".editor-canvas-container");
+    const container = document.querySelector(".editorCanvasContainer");
     const containerRect = container.getBoundingClientRect();
 
     let clientX = e.clientX;
@@ -885,7 +893,7 @@ window.CleanerTool = (function () {
     }
     if (!(imgOriginal && imgClean && imgMask)) return;
 
-    const btnProcess = document.getElementById("btn-process");
+    const btnProcess = document.getElementById("btnProcess");
     if (btnProcess) btnProcess.disabled = true;
     S.setBusy(true);
 
@@ -894,32 +902,32 @@ window.CleanerTool = (function () {
     await S.yieldToUI();
 
     const colorMatch =
-      document.getElementById("param-color-match")?.checked ?? false;
+      document.getElementById("paramColorMatch")?.checked ?? false;
     const colorMatchLocal =
-      document.getElementById("param-color-local")?.checked ?? false;
+      document.getElementById("paramColorLocal")?.checked ?? false;
     const enableHomography =
-      document.getElementById("param-homography")?.checked ?? true;
+      document.getElementById("paramHomography")?.checked ?? true;
     const enableMaskPriority =
-      document.getElementById("param-mask-priority")?.checked ?? true;
+      document.getElementById("paramMaskPriority")?.checked ?? true;
     const enableFallbackDirect =
-      document.getElementById("param-fallback-direct")?.checked ?? false;
-    const method = document.getElementById("param-method")?.value || "stats";
+      document.getElementById("paramFallbackDirect")?.checked ?? false;
+    const method = document.getElementById("paramMethod")?.value || "stats";
     const dilatePx = parseInt(
-      document.getElementById("param-dilate")?.value || "10",
+      document.getElementById("paramDilate")?.value || "10",
       10,
     );
     const blurSigma = parseFloat(
-      document.getElementById("param-blur")?.value || "3.0",
+      document.getElementById("paramBlur")?.value || "3.0",
     );
 
     const useWaifu2x =
-      document.getElementById("param-waifu2x")?.checked ?? false;
+      document.getElementById("paramWaifu2x")?.checked ?? false;
     const waifu2xScale =
-      document.getElementById("param-waifu2x-scale")?.value || "2x";
+      document.getElementById("paramWaifu2xScale")?.value || "2x";
     const waifu2xNoise =
-      document.getElementById("param-waifu2x-noise")?.value || "2";
+      document.getElementById("paramWaifu2xNoise")?.value || "2";
     const waifu2xModel =
-      document.getElementById("param-waifu2x-model")?.value || "cunet";
+      document.getElementById("paramWaifu2xModel")?.value || "cunet";
 
     let srcCover = null;
     let srcClean = null;
@@ -988,7 +996,11 @@ window.CleanerTool = (function () {
         }
       }
 
-      S.log("Cargando imágenes y máscara en memoria WebAssembly...", "info", MODE);
+      S.log(
+        "Cargando imágenes y máscara en memoria WebAssembly...",
+        "info",
+        MODE,
+      );
       await S.yieldToUI();
 
       srcCover = cv.imread(imgOriginal);
@@ -1384,7 +1396,7 @@ window.CleanerTool = (function () {
       );
 
       const dataURL = finalCanvas.toDataURL("image/jpeg", 0.95);
-      const btnDownload = document.getElementById("btn-download-cleaner");
+      const btnDownload = document.getElementById("btnDownloadCleaner");
       if (btnDownload) {
         btnDownload.onclick = (e) => {
           e.preventDefault();

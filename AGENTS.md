@@ -1,6 +1,6 @@
 # Documentación para Agentes de IA (AGENTS.md)
 
-Este documento describe la arquitectura y la lógica interna de la versión web de este proyecto (no del script de consola) para que cualquier modelo de IA pueda comprenderlo y modificarlo de forma inmediata sin necesidad de análisis exploratorio redundante.
+Este documento describe la arquitectura y la lógica interna de la versión web de este proyecto (no del script de consola) para que cualquier modelo de IA pueda comprenderlo y modificarlo de forma inmediata sin necesidad de análisis exploratorio redundante. Para las convenciones visuales, tokens CSS y reglas de interfaz, consulta también `DESIGN.md`.
 
 ---
 
@@ -17,14 +17,14 @@ Suite web estática 100% Client-Side orientada a la restauración y mejora de il
 
 - `cover_editor.py`: Script de terminal en Python. Utiliza OpenCV (SIFT + RANSAC) y Pillow para alinear, ajustar el color (Stats, Reinhard, LUT) y aplicar la máscara.
 - `download_models.py`: Script en Python para descargar y filtrar los modelos ONNX esenciales de Waifu2x (`cunet`, `upconv_7`, `utils`) en `public/models/waifu2x/`.
-- `public/index.html`: Estructura HTML única de la aplicación web (SPA estática para Cloudflare Pages). Implementa un flujo adaptativo `1 → 2 → 3` con selector superior de modo (`Limpieza de Portadas` / `Escalado por Lotes`), bloque Waifu2x compartido y consola común.
-- `public/css/style.css`: Hoja de estilos en modo oscuro sólido. Usa variables CSS globales, tipografía _Open Sans_, diseño adaptable hasta `1000px` de ancho máximo y una media query responsiva mínima (`max-width: 768px`) junto con `prefers-reduced-motion`.
-- `public/js/shared.js`: Núcleo compartido (`window.AppShared`). Gestiona el selector de modo, el bloqueo de cambios durante el procesamiento, el historial de consola independiente por modo, la persistencia independiente de opciones Waifu2x por modo, la inicialización única de OpenCV.js, utilidades (`yieldToUI`, `formatBytes`, `safeDeleteCvObjects`, `showCustomConfirm`) y el componente reutilizable `createCompareViewer`.
-- `public/js/cleaner.js`: Lógica del modo **Limpieza de Portadas** (`window.CleanerTool`): carga de 3 entradas, editor interactivo de máscara, alineación ORB + homografía RANSAC, ajuste de color, mezcla final y exportación PNG vía `UPNG.js`.
-- `public/js/upscaler.js`: Lógica del modo **Escalado por Lotes** (`window.UpscalerTool`): carga múltiple, ejecución por lotes en `Waifu2xEngine`, downscale con `cv.INTER_AREA`, codificación selectiva (PNG lossless, JPG al 100% u original intacto), empaquetado `.zip` (`JSZip`) y modal comparador a pantalla completa.
-- `public/js/guide.js`: Definición estructurada y renderizado dinámico del modal de ayuda (`#guide-modal`, `window.AppGuide`), con filtro entre `Modo actual` y `Ver todas` y navegación focalizada.
+- `public/index.html`: Estructura HTML única de la aplicación web (SPA estática para Cloudflare Pages). Implementa un flujo adaptativo `1 → 2 → 3` dentro de `<main class="mainContainer">`, con cabecera `.appHeader`, selector de modo (`Limpieza de Portadas` / `Escalado por Lotes`), bloque Waifu2x compartido, consola común, modales `<dialog>` nativos y pie sencillo `.appFooter`.
+- `public/css/style.css`: Hoja de estilos en modo oscuro exclusivo basada en `DESIGN.md`, con tokens y selectores en `camelCase`, tipografía _Inter_ (Google Fonts), contenedor `--containerMaxWidth: 1080px`, `scrollbar-gutter: stable` con bloqueo de scroll mientras haya un `<dialog>` abierto, responsividad (`768px`, `680px`, `480px`), `(hover: hover) and (pointer: fine)` y soporte para `prefers-reduced-motion`, `prefers-reduced-transparency` y `prefers-contrast: more`.
+- `public/js/shared.js`: Núcleo compartido (`window.AppShared`). Gestiona el selector de modo, el bloqueo de cambios durante el procesamiento, el historial de consola independiente por modo, la persistencia independiente de opciones Waifu2x por modo, la inicialización única de OpenCV.js, la gestión de diálogos animados (`openDialog`, `closeDialog`, `bindDialogDismiss`, `showCustomConfirm`), utilidades (`yieldToUI`, `formatBytes`, `safeDeleteCvObjects`) y el componente reutilizable `createCompareViewer` basado en Pointer Events.
+- `public/js/cleaner.js`: Lógica del modo **Limpieza de Portadas** (`window.CleanerTool`): carga de 3 entradas, editor interactivo de máscara (`#maskModal`), alineación ORB + homografía RANSAC, ajuste de color, mezcla final y exportación PNG vía `UPNG.js`.
+- `public/js/upscaler.js`: Lógica del modo **Escalado por Lotes** (`window.UpscalerTool`): carga múltiple, ejecución por lotes en `Waifu2xEngine`, downscale con `cv.INTER_AREA`, codificación selectiva (PNG lossless, JPG al 100% u original intacto), empaquetado `.zip` (`JSZip`) y diálogo comparador a pantalla completa (`#compareModal`).
+- `public/js/guide.js`: Definición estructurada y renderizado dinámico del diálogo de ayuda (`#guideModal`, `window.AppGuide`), con filtro entre `Modo actual` y `Ver todas` y navegación focalizada.
 - `public/js/waifu2x-engine.js`: Motor de super-resolución y reducción de ruido 100% Client-Side mediante ONNX Runtime Web (WebGPU/WASM), expuesto en `window.Waifu2xEngine`.
-- `public/img/icons.svg` y `public/img/favicon.ico`: Sprite SVG con los símbolos vectoriales de la interfaz y favicon.
+- `public/img/icons.svg` y `public/img/favicon.ico`: Sprite SVG con símbolos vectoriales nombrados en `camelCase` (`#coverIcon`, `#cleanIcon`, `#maskIcon`, `#upscaleIcon`, `#trashIcon`, `#downloadIcon`, `#resetIcon`, `#brushIcon`, `#eraserIcon`, `#infoIcon`, `#panIcon`, `#closeIcon`, `#compareArrowsIcon`, `#githubIcon`) y favicon.
 - `public/models/waifu2x/`: Modelos ONNX locales utilizados por `Waifu2xEngine`.
 
 ---
@@ -33,13 +33,13 @@ Suite web estática 100% Client-Side orientada a la restauración y mejora de il
 
 ### 1. Arquitectura Modular y Gestión de Modos (`shared.js`)
 
-- **Selector de Modo (`.mode-switcher`)**: Alterna entre `#tab-cleaner` (`cleaner`) y `#tab-upscaler` (`upscaler`) mediante `AppShared.setMode`. Los bloques específicos de cada herramienta usan el atributo `data-tool` y se ocultan con `.tool-hidden`, conservando en memoria las imágenes cargadas, máscaras y resultados de ambos modos.
+- **Selector de Modo (`.modeSwitcher`)**: Alterna entre `#tabCleaner` (`cleaner`) y `#tabUpscaler` (`upscaler`) mediante `AppShared.setMode` y actualiza `data-active-mode` para animar `.modeIndicator`. Los bloques específicos de cada herramienta usan el atributo `data-tool` y se ocultan con `.toolHidden`, conservando en memoria las imágenes cargadas, máscaras y resultados de ambos modos.
 - **Bloqueo Durante Ejecución (`setBusy`)**: Deshabilita el cambio de modo mientras OpenCV.js o WebGPU están ejecutando un pipeline para evitar accesos concurrentes a memoria WASM o VRAM.
-- **Estado Independiente en Bloque Compartido**: La consola `#console-output` mantiene buffers separados por modo (`logsByMode`) y el panel compartido `Optimización Waifu2x` guarda y restaura los valores de escala, ruido y modelo de cada herramienta (`waifu2xStateByMode`).
+- **Estado Independiente en Bloque Compartido**: La consola `#consoleOutput` mantiene buffers separados por modo (`logsByMode`) y el panel compartido `Optimización Waifu2x` guarda y restaura los valores de escala, ruido y modelo de cada herramienta (`waifu2xStateByMode`).
 
 ### 2. Motor de Visión Computacional (OpenCV.js) y Gestión de Memoria WASM
 
-- **Origen**: Carga única asíncrona mediante WebAssembly desde `https://docs.opencv.org/4.x/opencv.js`, notificada mediante `onOpenCvReady()` y `onOpenCvError()` definidos en `public/js/shared.js`.
+- **Origen**: Carga única asíncrona mediante WebAssembly desde `https://docs.opencv.org/4.x/opencv.js`, notificada mediante `onOpenCvReady()` y `onOpenCvError()` definidos en `public/js/shared.js`. Al completarse, `markOpenCvReady()` oculta `#loadingOverlay` aplicando `.isHidden`.
 - **Representación**: OpenCV.js lee las imágenes del DOM en formato RGBA (`CV_8UC4`).
 - **Gestión de Memoria y Resiliencia (`AppShared.safeDeleteCvObjects`)**: Todos los objetos de OpenCV.js (`Mat`, `KeyPointVector`, `MatVector`, `ORB`, `BFMatcher`, `DMatchVector`) están protegidos mediante llamadas de eliminación en bloques `try...finally` para garantizar la liberación completa de memoria en el heap de WebAssembly.
 
@@ -48,9 +48,9 @@ Suite web estática 100% Client-Side orientada a la restauración y mejora de il
 - Implementa **ORB** configurado con hasta 10,000 puntos clave (`new cv.ORB(10000)`) para asegurar densidad de características suficiente en portadas de alta resolución.
 - **Procesamiento Asíncrono en Tiempo Real**: La ejecución de `processImages` en `CleanerTool` es asíncrona (`async/await`) y cede el hilo principal mediante `AppShared.yieldToUI`, permitiendo renderizar el log de consola en tiempo real.
 - **Interruptores de Alineación**:
-  - `param-homography`: Deforma la perspectiva de la imagen limpia generada por IA para encajar los puntos clave con la portada original.
-  - `param-mask-priority`: Dilata una **Zona de Contexto** multi-región alrededor de todas las zonas blancas de la máscara y prioriza los puntos clave cercanos para calcular la Homografía exactamente alrededor de las áreas a sustituir.
-  - `param-fallback-direct`: Controla el fallback a **Matriz de Alineación Directa (1:1 / Escalado)** cuando la homografía no es válida o faltan puntos (desactivado por defecto).
+  - `paramHomography`: Deforma la perspectiva de la imagen limpia generada por IA para encajar los puntos clave con la portada original.
+  - `paramMaskPriority`: Dilata una **Zona de Contexto** multi-región alrededor de todas las zonas blancas de la máscara y prioriza los puntos clave cercanos para calcular la Homografía exactamente alrededor de las áreas a sustituir.
+  - `paramFallbackDirect`: Controla el fallback a **Matriz de Alineación Directa (1:1 / Escalado)** cuando la homografía no es válida o faltan puntos (desactivado por defecto).
 - **Proceso**:
   1. Carga de la Máscara y generación de la **Zona de Contexto dilatada** (`cv.dilate`).
   2. Conversión de la Portada Original y la Imagen Limpia a escala de grises (`cv.COLOR_RGBA2GRAY`).
@@ -58,24 +58,24 @@ Suite web estática 100% Client-Side orientada a la restauración y mejora de il
   4. Coincidencia con `cv.BFMatcher` usando distancia de Hamming (`cv.NORM_HAMMING`).
   5. Filtrado de matches mediante el Test de Razón de Lowe (límite `0.80`) y clasificación según su proximidad a la Zona de Contexto de la Máscara.
   6. Cálculo de la matriz homográfica con `cv.findHomography` usando `cv.RANSAC` (umbral `5.0`).
-  7. Validación de inliers ($\ge 4$) y aplicación de la homografía $H$ (con fallback directo 1:1 solo si `param-fallback-direct` está activado).
+  7. Validación de inliers ($\ge 4$) y aplicación de la homografía $H$ (con fallback directo 1:1 solo si `paramFallbackDirect` está activado).
   8. Transformación de perspectiva de la imagen limpia con `cv.warpPerspective` usando interpolación lineal (`cv.INTER_LINEAR`).
 
 ### 4. Métodos de Ajuste de Color (`cleaner.js`)
 
-- Los modos **Ajuste General** (`param-color-match`) y **Ajuste Local** (`param-color-local`) son mutuamente exclusivos en la interfaz.
+- Los modos **Ajuste General** (`paramColorMatch`) y **Ajuste Local** (`paramColorLocal`) son mutuamente exclusivos en la interfaz.
 - **Estadísticas (Stats)**: Coincidencia de media y desviación estándar canal por canal en espacio RGB.
 - **Reinhard**: Igualación de media y desviación estándar en el espacio perceptual Lab (`cv.COLOR_RGB2Lab` y vuelta).
 - **LUT (Histogram Matching)**: Mapeo de histogramas mediante igualación de la función de distribución acumulada (CDF) vía `cv.calcHist` y `cv.LUT`.
-- **Modo Local (`param-color-local`)**:
-  1. Dilata la máscara usando un kernel de unos (`cv.dilate`) del tamaño indicado en `param-dilate`.
+- **Modo Local (`paramColorLocal`)**:
+  1. Dilata la máscara usando un kernel de unos (`cv.dilate`) del tamaño indicado en `paramDilate`.
   2. Resta la máscara original a la dilatada para obtener un **anillo de contexto de fondo**.
   3. Calcula las estadísticas de color únicamente sobre ese anillo de contexto.
   4. Aplica la corrección de color e inserta (`copyTo`) únicamente en los píxeles internos de la máscara original.
 
 ### 5. Mezcla Final y Compresión de Descarga (`cleaner.js`)
 
-- Aplica un difuminado gaussiano (`cv.GaussianBlur`) sobre la máscara gris (`maskGray`) usando `param-blur`.
+- Aplica un difuminado gaussiano (`cv.GaussianBlur`) sobre la máscara gris (`maskGray`) usando `paramBlur`.
 - La mezcla final opera sobre arrays `Uint8ClampedArray` con la fórmula:
   $$\text{Resultado} = \text{Original} \times (1 - M) + \text{LimpiaAlineadaCorregida} \times M$$
   donde $M$ es el valor del píxel de la máscara difuminada normalizado $[0, 1]$.
@@ -83,35 +83,35 @@ Suite web estática 100% Client-Side orientada a la restauración y mejora de il
 
 ### 6. Editor de Máscara Interactivo (`cleaner.js`)
 
-- **Estructura**: Un wrapper `.canvas-wrapper` dentro de `.editor-canvas-container` cuyas dimensiones visibles se calculan dinámicamente al abrir `#mask-modal` (`container.clientWidth` / `clientHeight`).
+- **Estructura**: Un wrapper `.canvasWrapper` dentro de `.editorCanvasContainer` cuyas dimensiones visibles se calculan dinámicamente al abrir `<dialog id="maskModal">` (`container.clientWidth` / `clientHeight`).
 - **Zoom y Pan**: Modifican `translate(editorPanX, editorPanY) scale(editorScale)` mediante rueda del ratón, arrastre con botón derecho o central, herramienta Mover, barra espaciadora o gesto táctil.
 - **Conversión de Coordenadas**: Las coordenadas de pantalla se transforman al espacio local del canvas restando el desplazamiento, dividiendo entre `editorScale` y escalando a la resolución nativa de `paintCanvas`.
 - **Edición de Máscaras Opacas**: Si una máscara subida externamente no tiene canal alfa, los píxeles oscuros ($R,G,B < 50$) se convierten a transparente y los claros a blanco sólido.
-- **Deshacer (Undo)**: Soporta `Ctrl+Z` / `Cmd+Z` mediante `undoStack` con un máximo de `25` capturas `getImageData`.
-- **Confirmación Integrada**: El borrado total (`#editor-clear`) utiliza el modal personalizado `#confirm-modal` mediante `AppShared.showCustomConfirm`.
+- **Deshacer (Undo)**: Soporta `Ctrl+Z` / `Cmd+Z` mediante `undoStack` con un máximo de `25` capturas `getImageData` (solo cuando `#maskModal` está abierto y `#confirmModal` cerrado).
+- **Confirmación Integrada**: El borrado total (`#editorClear`) utiliza el diálogo personalizado `<dialog id="confirmModal">` mediante `AppShared.showCustomConfirm`.
 - **Estabilidad del Slider**: Rango de opacidad con paso `0.1` y etiqueta formateada con `toFixed(1)` de ancho fijo en CSS.
 
 ### 7. Visor Comparador Reutilizable (`shared.js`)
 
-- `AppShared.createCompareViewer` gestiona tanto el visor inline de **Limpieza de Portadas** (`#cleaner-compare-viewer`) como el visor en modal a pantalla completa de **Escalado por Lotes** (`#compare-modal` / `#modal-compare-viewer`).
-- El manejador `.compare-handle` es hijo estático de `.compare-viewer`, permitiendo arrastrar el divisor y hacer zoom/paneo con ratón o eventos táctiles (`touchstart`, `touchmove`, `touchend`).
+- `AppShared.createCompareViewer` gestiona tanto el visor inline de **Limpieza de Portadas** (`#cleanerCompareViewer`) como el visor en diálogo a pantalla completa de **Escalado por Lotes** (`#compareModal` / `#modalCompareViewer`).
+- El manejador `.compareHandle` es hijo estático de `.compareViewer`, permitiendo arrastrar el divisor y hacer zoom/paneo 1:1 mediante **Pointer Events** (`pointerdown`, `pointermove`, `pointerup`, `pointercancel` + `setPointerCapture`) y protección multi-toque (`activePointerId`).
 - El recorte de la capa superior calcula la coordenada local respecto a `panX`, `scale` y el ancho natural de la imagen resultante, aplicando `clip-path: inset(0 0 0 localPercent%)` acotado a `[0, 100]`.
 
 ### 8. Guía Dinámica de Parámetros (`guide.js`)
 
-- `AppGuide` (`public/js/guide.js`) centraliza el contenido de ayuda en `GUIDE_CATEGORIES` y renderiza dinámicamente las tarjetas dentro de `#guide-modal` (`#guide-cards-container`).
-- Incluye un filtro entre `Modo actual` y `Ver todas` dentro del modal.
-- Al hacer clic en cualquier botón `.btn-info-icon`, `AppGuide.openGuide` abre el modal (cambiando el filtro a `all` automáticamente si el destino pertenece al otro modo), aplica `.guide-card-highlight` y realiza un desplazamiento suave con `scrollIntoView`.
+- `AppGuide` (`public/js/guide.js`) centraliza el contenido de ayuda en `GUIDE_CATEGORIES` y renderiza dinámicamente las tarjetas dentro de `#guideModal` (`#guideCardsContainer`).
+- Incluye un filtro entre `Modo actual` y `Ver todas` dentro del diálogo (`#guideFilterGroup`).
+- Al hacer clic en cualquier botón `.btnInfoIcon`, `AppGuide.openGuide` abre el diálogo (cambiando el filtro a `all` automáticamente si el destino pertenece al otro modo), aplica `.guideCardHighlight` y realiza un desplazamiento hacia la tarjeta respetando `prefers-reduced-motion`.
 
 ### 9. Motor Waifu2x Client-Side (`waifu2x-engine.js`) y Escalador por Lotes (`upscaler.js`)
 
 - **Motor (`public/js/waifu2x-engine.js`)**:
   - Ejecuta redes neuronales Waifu2x (`models-cunet` y `models-upconv_7_anime`) mediante **ONNX Runtime Web** (`ort.webgpu.min.js`) con aceleración **WebGPU** y fallback a **WASM**.
   - Procesa en cuadrículas de teselas (`tileSize: 256`, `overlap: 16`, `margin: 14`) con replicación de bordes y descarte explícito de tensores (`.dispose()`) en cada tesela, manteniendo en memoria `sessionCache` entre pasadas y modos.
-  - En **Limpieza de Portadas**, al activar `param-waifu2x`, `imgClean` se procesa con `Waifu2xEngine` antes de la detección ORB y la homografía.
+  - En **Limpieza de Portadas**, al activar `paramWaifu2x`, `imgClean` se procesa con `Waifu2xEngine` antes de la detección ORB y la homografía.
 - **Escalado por Lotes (`public/js/upscaler.js`)**:
-  - Gestiona múltiples imágenes en cola (`filesList`), evaluando la orientación de cada archivo (ancho relevante en verticales `origW <= origH`, alto relevante en horizontales) respecto a `param-target-res` (por defecto `1400px`).
-  - Si la dimensión original ya es $\ge$ `targetRes` (o si `param-waifu2x-scale` es `none`/`1x`), omite `Waifu2xEngine`.
+  - Gestiona múltiples imágenes en cola (`filesList`), evaluando la orientación de cada archivo (ancho relevante en verticales `origW <= origH`, alto relevante en horizontales) respecto a `paramTargetRes` (por defecto `1400px`).
+  - Si la dimensión original ya es $\ge$ `targetRes` (o si `paramWaifu2xScale` es `none`/`1x`), omite `Waifu2xEngine`.
   - Si tras Waifu2x la dimensión relevante supera `targetRes`, reduce proporcionalmente la imagen usando OpenCV `cv.resize` con interpolación `cv.INTER_AREA`.
   - **Codificación Inteligente**: Si la imagen fue procesada, detecta transparencia (`hasTransparency`) para exportar en PNG sin pérdida o en JPG al 100%; si no sufrió modificaciones, conserva el archivo original intacto sin re-codificar.
-  - Renderiza el resumen de pesos en `#summary-output`, permite comparar cada resultado en `#compare-modal` y descarga directamente (1 archivo) o empaquetado en `imagenes_escaladas.zip` mediante `JSZip` (`compression: "STORE"`).
+  - Renderiza el resumen de pesos en `#summaryOutput`, permite comparar cada resultado en `#compareModal` y descarga directamente (1 archivo) o empaquetado en `imagenes_escaladas.zip` mediante `JSZip` (`compression: "STORE"`).

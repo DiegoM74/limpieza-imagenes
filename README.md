@@ -107,5 +107,5 @@ Para crear la máscara de texto recomendada:
 Para generar la versión limpia de la imagen mediante IA, se recomienda utilizar el siguiente prompt de edición de imágenes:
 
 ```text
-Edit only the areas covered by Japanese text in this image. Remove all text characters completely. Fill the text areas using only the existing background colors and gradients visible immediately surrounding each text region. Do not alter any character artwork, colors, shading, line art, or any pixel outside the text bounding areas. Use inpainting only — do not regenerate or redraw any part of the image. Preserve all original art style, color values, and details exactly.
+Edit only the areas covered by Japanese and English text in this image. Remove all text characters completely. Fill the text areas using only the existing background colors and gradients visible immediately surrounding each text region. Do not alter any character artwork, colors, shading, line art, or any pixel outside the text bounding areas. Use inpainting only — do not regenerate or redraw any part of the image. Preserve all original art style, color values, and details exactly.
 ```

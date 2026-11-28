@@ -2,7 +2,7 @@
  * ==============================================================================
  * Guía Dinámica de Parámetros (js/guide.js)
  * ==============================================================================
- * Define los datos de ayuda de ambas herramientas y renderiza el modal de guía
+ * Define los datos de ayuda de ambas herramientas y renderiza el diálogo de guía
  * dinámicamente, con filtrado por herramienta y navegación focalizada.
  * ==============================================================================
  */
@@ -12,18 +12,18 @@ window.AppGuide = (function () {
 
   const GUIDE_CATEGORIES = [
     {
-      id: "cat-color",
+      id: "catColor",
       title: "Ajuste y Corrección de Color",
       modes: ["cleaner"],
       cards: [
         {
-          id: "guide-color-match",
+          id: "guideColorMatch",
           header: "Modos de Ajuste de Color (General vs. Local)",
           badge: "Seleccionar uno",
           desc: "Determina el área de referencia donde se analiza y corrige el color. Son opciones complementarias y mutuamente exclusivas.",
           subcards: [
             {
-              id: "guide-color-match-sub",
+              id: "guideColorMatchSub",
               title: "1. Ajuste General (Color Match)",
               badge: "Por defecto",
               desc: "Iguala la media y desviación estándar de color de toda la imagen limpia para coincidir con la portada original.",
@@ -41,7 +41,7 @@ window.AppGuide = (function () {
               ],
             },
             {
-              id: "guide-color-local",
+              id: "guideColorLocal",
               title: "2. Ajuste Local (Dentro de Máscara)",
               desc: "Toma como referencia los píxeles del anillo adyacente al texto y aplica la corrección exclusivamente dentro de la máscara.",
               tags: [
@@ -60,7 +60,7 @@ window.AppGuide = (function () {
           ],
         },
         {
-          id: "guide-method",
+          id: "guideMethod",
           header: "Método de Ajuste de Color (Stats, Reinhard, LUT)",
           list: [
             {
@@ -78,7 +78,7 @@ window.AppGuide = (function () {
           ],
         },
         {
-          id: "guide-dilate",
+          id: "guideDilate",
           header: "Dilación de Contexto (px)",
           desc: "Ancho en píxeles del anillo exterior alrededor del texto usado como muestra de referencia (Default: 20px).",
           tags: [
@@ -92,12 +92,12 @@ window.AppGuide = (function () {
       ],
     },
     {
-      id: "cat-alignment",
+      id: "catAlignment",
       title: "Alineación y Geometría por Homografía (IA)",
       modes: ["cleaner"],
       cards: [
         {
-          id: "guide-homography",
+          id: "guideHomography",
           header: "Deformación por Homografía (Alinear IA - Beta)",
           badge: "Recomendado para IA",
           desc: "Aplica una transformación proyectiva de perspectiva 3x3 calculada mediante RANSAC sobre puntos clave ORB.",
@@ -115,7 +115,7 @@ window.AppGuide = (function () {
           ],
         },
         {
-          id: "guide-mask-priority",
+          id: "guideMaskPriority",
           header: "Priorizar Puntos Cercanos a Máscara (Beta)",
           badge: "Recomendado",
           desc: "Filtra y prioriza los puntos de interés ORB ubicados en el área cercana a todas las regiones de la máscara.",
@@ -128,7 +128,7 @@ window.AppGuide = (function () {
           ],
         },
         {
-          id: "guide-fallback-direct",
+          id: "guideFallbackDirect",
           header: "Permitir Fallback a Alineación Directa (1:1)",
           desc: "Permite sobreposición directa 1:1 sin perspectiva si la homografía detecta pocos puntos (Default: Desactivado).",
           tags: [
@@ -142,12 +142,12 @@ window.AppGuide = (function () {
       ],
     },
     {
-      id: "cat-blur",
+      id: "catBlur",
       title: "Suavizado y Bordes de Fusión",
       modes: ["cleaner"],
       cards: [
         {
-          id: "guide-blur",
+          id: "guideBlur",
           header: "Difuminado del Borde (Blur px)",
           desc: "Radio de suavizado gaussiano aplicado al contorno de la máscara para fusión (Default: 4px).",
           tags: [
@@ -161,12 +161,12 @@ window.AppGuide = (function () {
       ],
     },
     {
-      id: "cat-upscaler-target",
+      id: "catUpscalerTarget",
       title: "Resolución Objetivo y Escalado por Lotes",
       modes: ["upscaler"],
       cards: [
         {
-          id: "guide-target-res",
+          id: "guideTargetRes",
           header: "Resolución Objetivo (px)",
           badge: "Ajuste inteligente",
           desc: "Define la dimensión mínima deseada según la orientación de cada imagen en el lote (Default: 1400px):",
@@ -195,12 +195,12 @@ window.AppGuide = (function () {
       ],
     },
     {
-      id: "cat-waifu2x",
+      id: "catWaifu2x",
       title: "Optimización por IA (Waifu2x Client-Side)",
       modes: ["cleaner", "upscaler"],
       cards: [
         {
-          id: "guide-waifu2x-exec",
+          id: "guideWaifu2xExec",
           modes: ["cleaner"],
           header: "Ejecutar Waifu2x en Imagen Limpia",
           badge: "Recomendado para IA",
@@ -219,7 +219,7 @@ window.AppGuide = (function () {
           ],
         },
         {
-          id: "guide-waifu2x-scale",
+          id: "guideWaifu2xScale",
           header: "Aumento de Resolución (Escala 2x / 4x)",
           desc: "Multiplicador de dimensiones para escalar la imagen mediante red neuronal.",
           list: [
@@ -238,7 +238,7 @@ window.AppGuide = (function () {
           ],
         },
         {
-          id: "guide-waifu2x-noise",
+          id: "guideWaifu2xNoise",
           header: "Reducción de Ruido (Niveles 1, 2 y 3)",
           desc: "Nivel de eliminación de artefactos JPEG, compresión o distorsión producida por motores de IA.",
           list: [
@@ -261,7 +261,7 @@ window.AppGuide = (function () {
           ],
         },
         {
-          id: "guide-waifu2x-model",
+          id: "guideWaifu2xModel",
           header: "Modelo Waifu2x (models-cunet vs models-upconv_7_anime)",
           list: [
             {
@@ -290,11 +290,11 @@ window.AppGuide = (function () {
   }
 
   function renderTags(tags) {
-    const wrapper = createEl("div", "guide-tags");
+    const wrapper = createEl("div", "guideTags");
     tags.forEach((tag) => {
       const tagDiv = createEl(
         "div",
-        `tag ${tag.type === "pro" ? "tag-pro" : "tag-con"}`,
+        `tag ${tag.type === "pro" ? "tagPro" : "tagCon"}`,
       );
       const strong = createEl("strong", "", `${tag.label} `);
       tagDiv.appendChild(strong);
@@ -305,7 +305,7 @@ window.AppGuide = (function () {
   }
 
   function renderList(items) {
-    const ul = createEl("ul", "guide-list");
+    const ul = createEl("ul", "guideList");
     items.forEach((item) => {
       const li = createEl("li");
       const strong = createEl("strong", "", `${item.strong} `);
@@ -317,38 +317,40 @@ window.AppGuide = (function () {
   }
 
   function renderCard(card) {
-    const cardEl = createEl("div", "guide-card");
+    const cardEl = createEl("div", "guideCard");
     cardEl.id = card.id;
 
-    const headerEl = createEl("div", "guide-card-header");
+    const headerEl = createEl("div", "guideCardHeader");
     headerEl.appendChild(createEl("h3", "", card.header));
     if (card.badge) {
-      headerEl.appendChild(createEl("span", "badge badge-recommended", card.badge));
+      headerEl.appendChild(
+        createEl("span", "badge badgeRecommended", card.badge),
+      );
     }
     cardEl.appendChild(headerEl);
 
     if (card.desc) {
-      cardEl.appendChild(createEl("p", "guide-desc", card.desc));
+      cardEl.appendChild(createEl("p", "guideDesc", card.desc));
     }
 
     if (card.subcards) {
-      const subContainer = createEl("div", "guide-subgroup-container");
+      const subContainer = createEl("div", "guideSubgroupContainer");
       card.subcards.forEach((sub, idx) => {
         if (idx > 0) {
-          subContainer.appendChild(createEl("div", "guide-subcard-divider"));
+          subContainer.appendChild(createEl("div", "guideSubcardDivider"));
         }
-        const subEl = createEl("div", "guide-subcard");
+        const subEl = createEl("div", "guideSubcard");
         subEl.id = sub.id;
 
-        const subTitle = createEl("div", "guide-subcard-title");
+        const subTitle = createEl("div", "guideSubcardTitle");
         subTitle.appendChild(createEl("strong", "", sub.title));
         if (sub.badge) {
           subTitle.appendChild(
-            createEl("span", "badge badge-recommended", sub.badge),
+            createEl("span", "badge badgeRecommended", sub.badge),
           );
         }
         subEl.appendChild(subTitle);
-        subEl.appendChild(createEl("p", "guide-desc", sub.desc));
+        subEl.appendChild(createEl("p", "guideDesc", sub.desc));
         if (sub.tags) subEl.appendChild(renderTags(sub.tags));
         subContainer.appendChild(subEl);
       });
@@ -385,8 +387,8 @@ window.AppGuide = (function () {
       );
       if (visibleCards.length === 0) return;
 
-      const catEl = createEl("div", "guide-category");
-      catEl.appendChild(createEl("h3", "guide-category-title", cat.title));
+      const catEl = createEl("div", "guideCategory");
+      catEl.appendChild(createEl("h3", "guideCategoryTitle", cat.title));
       visibleCards.forEach((card) => {
         catEl.appendChild(renderCard(card));
       });
@@ -397,10 +399,17 @@ window.AppGuide = (function () {
   }
 
   function updateFilterButtons() {
-    document.querySelectorAll(".guide-filter-btn[data-guide-filter]").forEach((btn) => {
-      const val = btn.getAttribute("data-guide-filter");
-      btn.classList.toggle("active", val === currentFilter);
-    });
+    const filterGroup = document.getElementById("guideFilterGroup");
+    if (filterGroup) {
+      filterGroup.setAttribute("data-active-filter", currentFilter);
+    }
+
+    document
+      .querySelectorAll(".guideFilterBtn[data-guide-filter]")
+      .forEach((btn) => {
+        const val = btn.getAttribute("data-guide-filter");
+        btn.classList.toggle("active", val === currentFilter);
+      });
   }
 
   function openGuide(targetCardId = null) {
@@ -414,37 +423,43 @@ window.AppGuide = (function () {
       renderGuide();
     }
 
-    modalEl.style.display = "flex";
+    window.AppShared.openDialog(modalEl);
 
-    document.querySelectorAll(".guide-card, .guide-subcard").forEach((c) => {
-      c.classList.remove("guide-card-highlight");
+    document.querySelectorAll(".guideCard, .guideSubcard").forEach((c) => {
+      c.classList.remove("guideCardHighlight");
     });
 
     if (targetCardId) {
       const targetCard = document.getElementById(targetCardId);
       if (targetCard) {
-        targetCard.classList.add("guide-card-highlight");
-        const parentCard = targetCard.closest(".guide-card");
+        targetCard.classList.add("guideCardHighlight");
+        const parentCard = targetCard.closest(".guideCard");
         if (parentCard && parentCard !== targetCard) {
-          parentCard.classList.add("guide-card-highlight");
+          parentCard.classList.add("guideCardHighlight");
         }
+        const prefersReduced = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
         setTimeout(() => {
-          targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+          targetCard.scrollIntoView({
+            behavior: prefersReduced ? "auto" : "smooth",
+            block: "center",
+          });
         }, 80);
       }
     }
   }
 
   function closeGuide() {
-    if (modalEl) modalEl.style.display = "none";
+    if (modalEl) window.AppShared.closeDialog(modalEl);
   }
 
   function init() {
-    modalEl = document.getElementById("guide-modal");
-    containerEl = document.getElementById("guide-cards-container");
-    const btnOpenGuide = document.getElementById("btn-open-guide");
-    const btnClose = document.getElementById("guide-modal-close");
-    const btnAccept = document.getElementById("guide-modal-accept");
+    modalEl = document.getElementById("guideModal");
+    containerEl = document.getElementById("guideCardsContainer");
+    const btnOpenGuide = document.getElementById("btnOpenGuide");
+    const btnClose = document.getElementById("guideModalClose");
+    const btnAccept = document.getElementById("guideModalAccept");
 
     if (!modalEl || !containerEl) return;
 
@@ -454,24 +469,18 @@ window.AppGuide = (function () {
     if (btnClose) btnClose.addEventListener("click", closeGuide);
     if (btnAccept) btnAccept.addEventListener("click", closeGuide);
 
-    document.querySelectorAll(".guide-filter-btn[data-guide-filter]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        currentFilter = btn.getAttribute("data-guide-filter") || "current";
-        renderGuide();
+    document
+      .querySelectorAll(".guideFilterBtn[data-guide-filter]")
+      .forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentFilter = btn.getAttribute("data-guide-filter") || "current";
+          renderGuide();
+        });
       });
-    });
 
-    window.addEventListener("click", (e) => {
-      if (e.target === modalEl) closeGuide();
-    });
+    window.AppShared.bindDialogDismiss(modalEl, closeGuide);
 
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modalEl.style.display === "flex") {
-        closeGuide();
-      }
-    });
-
-    document.querySelectorAll(".btn-info-icon").forEach((btn) => {
+    document.querySelectorAll(".btnInfoIcon").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         const targetId = btn.getAttribute("data-guide-target");

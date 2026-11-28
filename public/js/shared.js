@@ -4,7 +4,7 @@
  * ==============================================================================
  * Gestiona el selector de modo de la aplicación, inicialización de OpenCV.js
  * y ONNX/Waifu2x, logs por herramienta, visor de comparación reutilizable
- * (zoom/paneo/deslizador) y modales de confirmación.
+ * (Pointer Events: zoom/paneo/deslizador) y diálogos nativos animados.
  * ==============================================================================
  */
 
@@ -26,6 +26,7 @@ window.AppShared = (function () {
   };
 
   const modeHandlers = {};
+  const dialogTimers = new WeakMap();
   let processHandler = null;
 
   function init() {
@@ -33,7 +34,7 @@ window.AppShared = (function () {
     setupWaifu2xStatePersistence();
     initWaifu2xBackend();
 
-    const btnProcess = document.getElementById("btn-process");
+    const btnProcess = document.getElementById("btnProcess");
     if (btnProcess) {
       btnProcess.addEventListener("click", () => {
         if (typeof processHandler === "function") {
@@ -51,7 +52,7 @@ window.AppShared = (function () {
   }
 
   function setupModeSwitcher() {
-    const modeButtons = document.querySelectorAll(".mode-btn[data-mode]");
+    const modeButtons = document.querySelectorAll(".modeBtn[data-mode]");
     modeButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextMode = btn.getAttribute("data-mode");
@@ -61,9 +62,9 @@ window.AppShared = (function () {
   }
 
   function setupWaifu2xStatePersistence() {
-    const scaleEl = document.getElementById("param-waifu2x-scale");
-    const noiseEl = document.getElementById("param-waifu2x-noise");
-    const modelEl = document.getElementById("param-waifu2x-model");
+    const scaleEl = document.getElementById("paramWaifu2xScale");
+    const noiseEl = document.getElementById("paramWaifu2xNoise");
+    const modelEl = document.getElementById("paramWaifu2xModel");
 
     const syncState = () => {
       if (scaleEl) waifu2xStateByMode[activeMode].scale = scaleEl.value;
@@ -79,9 +80,9 @@ window.AppShared = (function () {
   function restoreWaifu2xSelects(mode) {
     const saved = waifu2xStateByMode[mode];
     if (!saved) return;
-    const scaleEl = document.getElementById("param-waifu2x-scale");
-    const noiseEl = document.getElementById("param-waifu2x-noise");
-    const modelEl = document.getElementById("param-waifu2x-model");
+    const scaleEl = document.getElementById("paramWaifu2xScale");
+    const noiseEl = document.getElementById("paramWaifu2xNoise");
+    const modelEl = document.getElementById("paramWaifu2xModel");
     if (scaleEl) scaleEl.value = saved.scale;
     if (noiseEl) noiseEl.value = saved.noise;
     if (modelEl) modelEl.value = saved.model;
@@ -96,8 +97,13 @@ window.AppShared = (function () {
   }
 
   function applyModeUI(mode) {
-    // 1. Actualizar botones del selector
-    document.querySelectorAll(".mode-btn[data-mode]").forEach((btn) => {
+    // 1. Actualizar botones e indicador deslizante del selector
+    const switcher = document.getElementById("modeSwitcher");
+    if (switcher) {
+      switcher.setAttribute("data-active-mode", mode);
+    }
+
+    document.querySelectorAll(".modeBtn[data-mode]").forEach((btn) => {
       const isSelected = btn.getAttribute("data-mode") === mode;
       btn.classList.toggle("active", isSelected);
       btn.setAttribute("aria-selected", isSelected ? "true" : "false");
@@ -106,14 +112,14 @@ window.AppShared = (function () {
     // 2. Alternar visibilidad de bloques específicos por herramienta
     document.querySelectorAll("[data-tool]").forEach((el) => {
       const targetTool = el.getAttribute("data-tool");
-      el.classList.toggle("tool-hidden", targetTool !== mode);
+      el.classList.toggle("toolHidden", targetTool !== mode);
     });
 
     // 3. Restaurar configuración Waifu2x propia de este modo
     restoreWaifu2xSelects(mode);
 
     // 4. Sincronizar consola de logs del modo activo
-    const consoleBox = document.getElementById("console-output");
+    const consoleBox = document.getElementById("consoleOutput");
     if (consoleBox) {
       const modeLog = logsByMode[mode] || "";
       consoleBox.innerText = modeLog;
@@ -124,7 +130,7 @@ window.AppShared = (function () {
     }
 
     // 5. Texto y estado del botón principal de proceso
-    const btnProcess = document.getElementById("btn-process");
+    const btnProcess = document.getElementById("btnProcess");
     if (btnProcess) {
       btnProcess.innerText =
         mode === "cleaner" ? "Procesar Imagen" : "Procesar Imágenes";
@@ -151,7 +157,7 @@ window.AppShared = (function () {
 
   function setBusy(busy) {
     isBusy = Boolean(busy);
-    document.querySelectorAll(".mode-btn[data-mode]").forEach((btn) => {
+    document.querySelectorAll(".modeBtn[data-mode]").forEach((btn) => {
       btn.disabled = isBusy;
     });
   }
@@ -159,21 +165,22 @@ window.AppShared = (function () {
   async function initWaifu2xBackend() {
     if (typeof Waifu2xEngine !== "undefined") {
       const backendName = await Waifu2xEngine.detectBackend();
-      const badge = document.getElementById("waifu2x-backend-badge");
+      const badge = document.getElementById("waifu2xBackendBadge");
       if (badge) {
         badge.innerText = backendName;
         badge.className = backendName.includes("WebGPU")
-          ? "badge badge-recommended"
-          : "badge badge-info";
+          ? "badge badgeRecommended"
+          : "badge badgeInfo";
       }
     }
   }
 
   function markOpenCvReady() {
     openCvLoaded = true;
-    const loadingOverlay = document.getElementById("loading-overlay");
+    const loadingOverlay = document.getElementById("loadingOverlay");
     if (loadingOverlay) {
-      loadingOverlay.style.display = "none";
+      loadingOverlay.classList.add("isHidden");
+      loadingOverlay.setAttribute("aria-hidden", "true");
     }
     console.log("[+] OpenCV.js cargado correctamente.");
   }
@@ -187,7 +194,7 @@ window.AppShared = (function () {
     logsByMode[targetMode] = (logsByMode[targetMode] || "") + line;
 
     if (targetMode === activeMode) {
-      const consoleBox = document.getElementById("console-output");
+      const consoleBox = document.getElementById("consoleOutput");
       if (consoleBox) {
         consoleBox.style.display = "block";
         consoleBox.innerText = logsByMode[targetMode];
@@ -199,7 +206,7 @@ window.AppShared = (function () {
   function clearLog(targetMode = activeMode) {
     logsByMode[targetMode] = "";
     if (targetMode === activeMode) {
-      const consoleBox = document.getElementById("console-output");
+      const consoleBox = document.getElementById("consoleOutput");
       if (consoleBox) {
         consoleBox.innerText = "";
         consoleBox.style.display = "none";
@@ -232,12 +239,100 @@ window.AppShared = (function () {
     }
   }
 
+  // ────────────────────────────────────────────────────────────────────────────
+  // GESTIÓN DE DIÁLOGOS NATIVOS (<dialog>) CON TRANSICIONES INTERRUMPIBLES
+  // ────────────────────────────────────────────────────────────────────────────
+
+  function openDialog(dialog) {
+    if (!dialog) return;
+    const pendingTimer = dialogTimers.get(dialog);
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      dialogTimers.delete(dialog);
+    }
+    dialog.classList.remove("isClosing");
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else {
+      dialog.setAttribute("open", "");
+    }
+  }
+
+  function closeDialog(dialog, onClosed = null) {
+    if (!dialog) {
+      if (typeof onClosed === "function") onClosed();
+      return;
+    }
+
+    const isOpen =
+      typeof dialog.open === "boolean"
+        ? dialog.open
+        : dialog.hasAttribute("open");
+    if (!isOpen || dialog.classList.contains("isClosing")) return;
+
+    const finish = () => {
+      const timer = dialogTimers.get(dialog);
+      if (timer) {
+        clearTimeout(timer);
+        dialogTimers.delete(dialog);
+      }
+      dialog.removeEventListener("transitionend", handleTransitionEnd);
+      if (!dialog.classList.contains("isClosing")) return;
+      dialog.classList.remove("isClosing");
+      if (typeof dialog.close === "function") {
+        if (dialog.open) dialog.close();
+      } else {
+        dialog.removeAttribute("open");
+      }
+      if (typeof onClosed === "function") onClosed();
+    };
+
+    const handleTransitionEnd = (e) => {
+      if (e.target !== dialog) return;
+      if (e.propertyName === "opacity" || e.propertyName === "transform") {
+        finish();
+      }
+    };
+
+    dialog.classList.add("isClosing");
+    dialog.addEventListener("transitionend", handleTransitionEnd);
+    const fallbackMs = window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
+      ? 180
+      : 240;
+    const timer = setTimeout(finish, fallbackMs);
+    dialogTimers.set(dialog, timer);
+  }
+
+  function bindDialogDismiss(dialog, onDismiss) {
+    if (!dialog || typeof onDismiss !== "function") return;
+    let startedOnBackdrop = false;
+
+    dialog.addEventListener("pointerdown", (e) => {
+      startedOnBackdrop = e.target === dialog;
+    });
+
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog && startedOnBackdrop) {
+        onDismiss();
+      }
+      startedOnBackdrop = false;
+    });
+
+    dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      onDismiss();
+    });
+  }
+
   function showCustomConfirm(message, acceptText = "Borrar Todo") {
     return new Promise((resolve) => {
-      const modal = document.getElementById("confirm-modal");
-      const text = document.getElementById("confirm-modal-text");
-      const btnCancel = document.getElementById("confirm-cancel");
-      const btnAccept = document.getElementById("confirm-accept");
+      const modal = document.getElementById("confirmModal");
+      const text = document.getElementById("confirmModalText");
+      const btnCancel = document.getElementById("confirmCancel");
+      const btnAccept = document.getElementById("confirmAccept");
 
       if (!modal || !text || !btnCancel || !btnAccept) {
         resolve(confirm(message));
@@ -246,32 +341,51 @@ window.AppShared = (function () {
 
       text.innerText = message;
       btnAccept.innerText = acceptText;
-      modal.style.display = "flex";
-      modal.style.zIndex = "200";
 
-      const cleanup = () => {
-        modal.style.display = "none";
+      let settled = false;
+      let startedOnBackdrop = false;
+
+      const settle = (result) => {
+        if (settled) return;
+        settled = true;
         btnCancel.removeEventListener("click", handleCancel);
         btnAccept.removeEventListener("click", handleAccept);
+        modal.removeEventListener("cancel", handleNativeCancel);
+        modal.removeEventListener("pointerdown", handlePointerDown);
+        modal.removeEventListener("click", handleBackdropClick);
+        closeDialog(modal);
+        resolve(result);
       };
 
-      const handleCancel = () => {
-        cleanup();
-        resolve(false);
+      const handleCancel = () => settle(false);
+      const handleAccept = () => settle(true);
+      const handleNativeCancel = (e) => {
+        e.preventDefault();
+        settle(false);
       };
-
-      const handleAccept = () => {
-        cleanup();
-        resolve(true);
+      const handlePointerDown = (e) => {
+        startedOnBackdrop = e.target === modal;
+      };
+      const handleBackdropClick = (e) => {
+        if (e.target === modal && startedOnBackdrop) {
+          settle(false);
+        }
+        startedOnBackdrop = false;
       };
 
       btnCancel.addEventListener("click", handleCancel);
       btnAccept.addEventListener("click", handleAccept);
+      modal.addEventListener("cancel", handleNativeCancel);
+      modal.addEventListener("pointerdown", handlePointerDown);
+      modal.addEventListener("click", handleBackdropClick);
+
+      openDialog(modal);
     });
   }
 
   /**
-   * Crea un visor de comparación interactivo reutilizable con Zoom, Paneo y Deslizador.
+   * Crea un visor de comparación interactivo reutilizable con Zoom, Paneo y Deslizador
+   * mediante Pointer Events y captura de puntero 1:1.
    */
   function createCompareViewer({
     viewerEl,
@@ -284,10 +398,10 @@ window.AppShared = (function () {
     let scale = 1;
     let panX = 0;
     let panY = 0;
-    let isPanning = false;
+    let activePointerId = null;
+    let dragMode = null; // "pan" | "slide"
     let startX = 0;
     let startY = 0;
-    let isSliding = false;
     let sliderPercent = 50;
     let imgW = 0;
     let imgH = 0;
@@ -301,6 +415,7 @@ window.AppShared = (function () {
     function updateSliderPosition() {
       if (!handleEl || !viewerEl || !imgAfterEl || !imgW) return;
       handleEl.style.left = `${sliderPercent}%`;
+      handleEl.setAttribute("aria-valuenow", String(Math.round(sliderPercent)));
 
       const viewerW = viewerEl.clientWidth;
       if (!viewerW) return;
@@ -357,13 +472,6 @@ window.AppShared = (function () {
       });
     }
 
-    function getClientPos(e) {
-      if (e.touches && e.touches.length > 0) {
-        return { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      }
-      return { x: e.clientX, y: e.clientY };
-    }
-
     if (resetBtnEl) {
       resetBtnEl.addEventListener("click", () => fitAndCenter());
     }
@@ -391,58 +499,69 @@ window.AppShared = (function () {
       );
 
       const startSlide = (e) => {
+        if (activePointerId !== null) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
         e.stopPropagation();
-        if (e.cancelable) e.preventDefault();
-        isSliding = true;
+        e.preventDefault();
+        activePointerId = e.pointerId;
+        dragMode = "slide";
+        try {
+          handleEl.setPointerCapture(e.pointerId);
+        } catch (_) {}
       };
 
       const startPan = (e) => {
+        if (activePointerId !== null) return;
         if (e.target === handleEl || handleEl.contains(e.target)) return;
-        if (e.touches && e.touches.length > 1) return;
-        const pos = getClientPos(e);
-        isPanning = true;
-        startX = pos.x - panX;
-        startY = pos.y - panY;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        activePointerId = e.pointerId;
+        dragMode = "pan";
+        startX = e.clientX - panX;
+        startY = e.clientY - panY;
         viewerEl.style.cursor = "grabbing";
+        try {
+          viewerEl.setPointerCapture(e.pointerId);
+        } catch (_) {}
       };
 
-      const onMove = (e) => {
-        if (!isPanning && !isSliding) return;
-        const pos = getClientPos(e);
+      const onPointerMove = (e) => {
+        if (e.pointerId !== activePointerId || !dragMode) return;
 
-        if (isPanning) {
-          panX = pos.x - startX;
-          panY = pos.y - startY;
+        if (dragMode === "pan") {
+          panX = e.clientX - startX;
+          panY = e.clientY - startY;
           updateTransform();
-        }
-
-        if (isSliding) {
+        } else if (dragMode === "slide") {
           const rect = viewerEl.getBoundingClientRect();
-          const relX = pos.x - rect.left;
+          const relX = e.clientX - rect.left;
           sliderPercent = Math.max(0, Math.min(100, (relX / rect.width) * 100));
           updateSliderPosition();
         }
       };
 
-      const onEnd = () => {
-        if (isPanning) {
-          isPanning = false;
-          viewerEl.style.cursor = "grab";
-        }
-        isSliding = false;
+      const onPointerEnd = (e) => {
+        if (e.pointerId !== activePointerId) return;
+        try {
+          if (dragMode === "slide") {
+            handleEl.releasePointerCapture(e.pointerId);
+          } else if (dragMode === "pan") {
+            viewerEl.releasePointerCapture(e.pointerId);
+          }
+        } catch (_) {}
+        activePointerId = null;
+        dragMode = null;
+        viewerEl.style.cursor = "grab";
       };
 
-      handleEl.addEventListener("mousedown", startSlide);
-      handleEl.addEventListener("touchstart", startSlide, { passive: false });
+      handleEl.addEventListener("pointerdown", startSlide);
+      handleEl.addEventListener("pointermove", onPointerMove);
+      handleEl.addEventListener("pointerup", onPointerEnd);
+      handleEl.addEventListener("pointercancel", onPointerEnd);
 
-      viewerEl.addEventListener("mousedown", startPan);
-      viewerEl.addEventListener("touchstart", startPan, { passive: true });
-
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("touchmove", onMove, { passive: true });
-
-      window.addEventListener("mouseup", onEnd);
-      window.addEventListener("touchend", onEnd);
+      viewerEl.addEventListener("pointerdown", startPan);
+      viewerEl.addEventListener("pointermove", onPointerMove);
+      viewerEl.addEventListener("pointerup", onPointerEnd);
+      viewerEl.addEventListener("pointercancel", onPointerEnd);
     }
 
     return {
@@ -466,6 +585,9 @@ window.AppShared = (function () {
     yieldToUI,
     formatBytes,
     safeDeleteCvObjects,
+    openDialog,
+    closeDialog,
+    bindDialogDismiss,
     showCustomConfirm,
     createCompareViewer,
   };

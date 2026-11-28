@@ -71,7 +71,7 @@ window.Waifu2xEngine = (function () {
     noiseLevel,
     scaleFactor,
     logCallback,
-    basePath = ""
+    basePath = "",
   ) {
     const key = `${modelType}_${noiseLevel}_${scaleFactor}`;
     if (sessionCache[key]) {
@@ -99,7 +99,12 @@ window.Waifu2xEngine = (function () {
       }
     }
 
-    const candidates = getModelUrls(modelType, noiseLevel, scaleFactor, basePath);
+    const candidates = getModelUrls(
+      modelType,
+      noiseLevel,
+      scaleFactor,
+      basePath,
+    );
     let session = null;
     let lastError = null;
 
@@ -234,7 +239,7 @@ window.Waifu2xEngine = (function () {
         (msg) => {
           if (progressCallback) progressCallback(0, msg);
         },
-        basePath
+        basePath,
       );
 
       const outputCanvas = document.createElement("canvas");
