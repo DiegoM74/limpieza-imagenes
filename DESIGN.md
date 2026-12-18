@@ -109,15 +109,17 @@ Todos los valores visuales están centralizados en `:root` dentro de `public/css
 ### 4.2 Flujo Principal `1 → 2 → 3`
 
 - **Sección 1 (`.dropzonesContainer`, `.dropzone`):**
+  - Rejilla CSS intrínseca (`repeat(auto-fit, minmax(min(100%, 240px), 1fr))`) que se adapta automáticamente sin media queries de columnas.
   - Modo Limpieza: 3 zonas paralelas (`#dzCover`, `#dzClean`, `#dzMask`); Modo Escalado: 1 zona múltiple (`#dzMultiple`).
   - Iconos en caja `.dzIconWrap` (`48×48px`), botones flotantes sobre vista previa (`.btnEditMask`, `.btnRemoveFile`) de `36×36px` visuales con superficie `.surfaceActionGlass` y área táctil extendida de `44×44px` vía `::after`.
 - **Sección 2 (`.parametersGrid`, `.paramGroup`, `.controlRow`):**
-  - Rejilla de 2 columnas en escritorio (1 en `<= 768px`).
+  - Rejilla CSS intrínseca (`repeat(auto-fit, minmax(min(100%, 420px), 1fr))`) con `min-width: 0` en `.paramGroup` y sus controles para evitar desbordamientos en anchos intermedios, pasando de 2 columnas a 1 automáticamente cuando el espacio disponible no alcanza.
+  - Contenedor consultable (`container: paramGroup / inline-size`): cuando una tarjeta `.paramGroup` baja de `380px` (`@container paramGroup (inline-size < 380px)`), las filas `.controlRow` apilan su etiqueta sobre el control y permiten ajuste de línea sin desbordamiento.
   - Controles unificados: checkboxes con trazo acentuado en `--accentContrastText`, sliders con thumb personalizado y lectura `tabular-nums`, botones contextuales `.btnInfoIcon` con área táctil `44×44px`, selects estilizados en oscuro con mejora progresiva `@supports (appearance: base-select)` (`::picker(select)` con cristal y `@starting-style`), consola `#consoleOutput` y resumen `#summaryOutput`.
   - Acciones principales (`#btnProcess`, `#btnDownloadBatch`) con altura mínima `48px` (`.btnLarge`).
 - **Sección 3 (`#sectionResult`):**
-  - **Visor Comparador (`.compareViewer`):** Fondo neutro `--viewerCanvasBg`, división mediante `clip-path: inset(...)` e interacción 1:1 por **Pointer Events** (`setPointerCapture`). El tirador `.compareHandle` aloja una línea de `2px` y botón circular `44×44px` con icono `#compareArrowsIcon`.
-  - **Lista de Lotes (`.resultsGrid`, `.resultItem`):** Tarjetas horizontales en `--surfaceSecondary` con miniatura `72×72px`, metadatos `tabular-nums` y acciones (`Comparar` en `.btnSecondary`, `Eliminar` en `.btnDangerSoft`).
+  - **Visor Comparador (`.compareViewer`):** Fondo neutro `--viewerCanvasBg`, altura fluida (`clamp(360px, 65dvh, 700px)`), división mediante `clip-path: inset(...)` e interacción 1:1 por **Pointer Events** (`setPointerCapture`). El tirador `.compareHandle` aloja una línea de `2px` y botón circular `44×44px` con icono `#compareArrowsIcon`.
+  - **Lista de Lotes (`.resultsGrid`, `.resultItem`):** Contenedor consultable (`container: resultsList / inline-size`) con tarjetas horizontales en `--surfaceSecondary`, miniatura `72×72px`, metadatos `tabular-nums` y acciones (`Comparar` en `.btnSecondary`, `Eliminar` en `.btnDangerSoft`) que saltan a fila inferior cuando el ancho disponible baja de `520px`.
 
 ### 4.3 Pantalla de Carga y Modales `<dialog>`
 
