@@ -487,6 +487,7 @@ window.AppShared = (function () {
     handleEl,
     imgBeforeEl,
     imgAfterEl,
+    imgDiffEl = null,
     resetBtnEl = null,
   }) {
     let scale = 1;
@@ -499,11 +500,55 @@ window.AppShared = (function () {
     let sliderPercent = 50;
     let imgW = 0;
     let imgH = 0;
+    let viewMode = "split"; // "split" | "toggle" | "diff"
+    let showingOriginal = false;
+
+    function applyViewModeVisuals() {
+      if (viewerEl) {
+        viewerEl.setAttribute("data-view-mode", viewMode);
+      }
+      if (!imgAfterEl) return;
+
+      if (viewMode === "split") {
+        if (imgDiffEl) imgDiffEl.hidden = true;
+        imgAfterEl.hidden = false;
+        updateSliderPosition();
+      } else if (viewMode === "toggle") {
+        if (imgDiffEl) imgDiffEl.hidden = true;
+        imgAfterEl.style.clipPath = "none";
+        imgAfterEl.hidden = showingOriginal;
+      } else if (viewMode === "diff") {
+        imgAfterEl.hidden = true;
+        if (imgDiffEl) imgDiffEl.hidden = false;
+      }
+    }
+
+    function setViewMode(mode) {
+      if (mode !== "split" && mode !== "toggle" && mode !== "diff") return;
+      viewMode = mode;
+      if (mode !== "toggle") showingOriginal = false;
+      applyViewModeVisuals();
+    }
+
+    function setShowingOriginal(flag) {
+      showingOriginal = Boolean(flag);
+      if (viewMode === "toggle") {
+        applyViewModeVisuals();
+      }
+    }
+
+    function setDiffImage(diffSrc) {
+      if (imgDiffEl && diffSrc) {
+        imgDiffEl.src = diffSrc;
+      }
+    }
 
     function updateTransform() {
       if (!panZoomEl) return;
       panZoomEl.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
-      updateSliderPosition();
+      if (viewMode === "split") {
+        updateSliderPosition();
+      }
     }
 
     function updateSliderPosition() {
@@ -541,6 +586,7 @@ window.AppShared = (function () {
       sliderPercent = 50;
 
       updateTransform();
+      applyViewModeVisuals();
     }
 
     function setImages(beforeSrc, afterSrc, options = {}) {
@@ -685,6 +731,10 @@ window.AppShared = (function () {
     return {
       setImages,
       fitAndCenter,
+      setViewMode,
+      setShowingOriginal,
+      setDiffImage,
+      getViewMode: () => viewMode,
     };
   }
 

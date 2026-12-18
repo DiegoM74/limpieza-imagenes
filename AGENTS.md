@@ -21,11 +21,11 @@ Suite web estática 100% Client-Side orientada a la restauración y mejora de il
 - `public/_headers`: Cabeceras HTTP de seguridad para Cloudflare Pages (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`).
 - `public/css/style.css`: Hoja de estilos en modo oscuro exclusivo basada en `DESIGN.md`, con tokens y selectores en `camelCase`, tipografía _Inter_ (Google Fonts), contenedor `--containerMaxWidth: 1080px`, `scrollbar-gutter: stable` con contención vía `overscroll-behavior: contain` en `:modal`/`::backdrop`, responsividad (`768px`, `680px`, `480px`), `(hover: hover) and (pointer: fine)` y soporte para `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more` y `forced-colors: active`.
 - `public/js/shared.js`: Núcleo compartido (`window.AppShared`). Gestiona el selector de modo con navegación por teclado (`ArrowLeft`/`ArrowRight`/`Home`/`End`), el bloqueo de cambios durante el procesamiento, el historial de consola independiente por modo, la persistencia independiente de opciones Waifu2x por modo, la inicialización única de OpenCV.js vía `addEventListener`, la gestión de diálogos animados (`openDialog`, `closeDialog`, `bindDialogDismiss`, `showCustomConfirm`) con transición top-layer y fallback `data-closing`, utilidades (`yieldToUI` con `scheduler.yield()`, `formatBytes`, `safeDeleteCvObjects`) y el componente reutilizable `createCompareViewer` basado en Pointer Events y teclado.
-- `public/js/cleaner.js`: Lógica del modo **Limpieza de Portadas** (`window.CleanerTool`): carga de 3 entradas, editor interactivo de máscara (`#maskModal`), alineación ORB + homografía RANSAC, ajuste de color, mezcla final y exportación PNG vía `UPNG.js`.
+- `public/js/cleaner.js`: Lógica del modo **Limpieza de Portadas** (`window.CleanerTool`): carga de 3 entradas con metadatos de resolución, auto-máscara por diferencia perceptual Lab (`ΔE`), editor interactivo de máscara (`#maskModal` con Pincel, Rectángulo, Borrador, Mover, tintes visuales, Undo/Redo, Ver Limpia y descarga PNG), alineación híbrida ORB + pirámide ECC (Afín/Homografía/1:1 + refinamiento local por región + offset manual), ajuste de color por región independiente (`connectedComponentsWithStats`), fusión Gaussiana o Multibanda (Pirámide Laplaciana), visor con modos Divisor/Alternar/Diferencias y exportación PNG sin pérdida vía `UPNG.js`.
 - `public/js/upscaler.js`: Lógica del modo **Escalado por Lotes** (`window.UpscalerTool`): carga múltiple, ejecución por lotes en `Waifu2xEngine`, downscale con `cv.INTER_AREA`, codificación selectiva (PNG lossless, JPG al 100% u original intacto), empaquetado `.zip` (`JSZip`) y diálogo comparador a pantalla completa (`#compareModal`).
 - `public/js/guide.js`: Definición estructurada y renderizado dinámico del diálogo de ayuda (`#guideModal`, `window.AppGuide`), con filtro entre `Modo actual` y `Ver todas` y navegación focalizada.
 - `public/js/waifu2x-engine.js`: Motor de super-resolución y reducción de ruido 100% Client-Side mediante ONNX Runtime Web (WebGPU/WASM), expuesto en `window.Waifu2xEngine`.
-- `public/img/icons.svg` y `public/img/favicon.ico`: Sprite SVG con símbolos vectoriales nombrados en `camelCase` (`#coverIcon`, `#cleanIcon`, `#maskIcon`, `#upscaleIcon`, `#trashIcon`, `#downloadIcon`, `#resetIcon`, `#brushIcon`, `#eraserIcon`, `#infoIcon`, `#panIcon`, `#closeIcon`, `#compareArrowsIcon`, `#githubIcon`) y favicon.
+- `public/img/icons.svg` y `public/img/favicon.ico`: Sprite SVG con símbolos vectoriales nombrados en `camelCase` (`#coverIcon`, `#cleanIcon`, `#maskIcon`, `#upscaleIcon`, `#trashIcon`, `#downloadIcon`, `#resetIcon`, `#brushIcon`, `#eraserIcon`, `#infoIcon`, `#panIcon`, `#closeIcon`, `#compareArrowsIcon`, `#rectIcon`, `#undoIcon`, `#redoIcon`, `#wandIcon`, `#eyeIcon`, `#layersIcon`, `#chevronRightIcon`, `#chevronLeftIcon`, `#opacityIcon`, `#helpIcon`, `#githubIcon`) y favicon.
 - `public/models/waifu2x/`: Modelos ONNX locales utilizados por `Waifu2xEngine`.
 
 ---
@@ -44,59 +44,42 @@ Suite web estática 100% Client-Side orientada a la restauración y mejora de il
 - **Representación**: OpenCV.js lee las imágenes del DOM en formato RGBA (`CV_8UC4`).
 - **Gestión de Memoria y Resiliencia (`AppShared.safeDeleteCvObjects`)**: Todos los objetos de OpenCV.js (`Mat`, `KeyPointVector`, `MatVector`, `ORB`, `BFMatcher`, `DMatchVector`) están protegidos mediante llamadas de eliminación en bloques `try...finally` para garantizar la liberación completa de memoria en el heap de WebAssembly.
 
-### 3. Algoritmo de Alineación por Homografía (`cleaner.js`)
+### 3. Algoritmo de Alineación Híbrida ORB + ECC (`cleaner.js`)
 
-- Implementa **ORB** configurado con hasta 10,000 puntos clave (`new cv.ORB(10000)`) para asegurar densidad de características suficiente en portadas de alta resolución.
-- **Procesamiento Asíncrono en Tiempo Real**: La ejecución de `processImages` en `CleanerTool` es asíncrona (`async/await`) y cede el hilo principal mediante `AppShared.yieldToUI`, permitiendo renderizar el log de consola en tiempo real.
-- **Interruptores de Alineación**:
-  - `paramHomography`: Deforma la perspectiva de la imagen limpia generada por IA para encajar los puntos clave con la portada original.
-  - `paramMaskPriority`: Dilata una **Zona de Contexto** multi-región alrededor de todas las zonas blancas de la máscara y prioriza los puntos clave cercanos para calcular la Homografía exactamente alrededor de las áreas a sustituir.
-  - `paramFallbackDirect`: Controla el fallback a **Matriz de Alineación Directa (1:1 / Escalado)** cuando la homografía no es válida o faltan puntos (desactivado por defecto).
-- **Proceso**:
-  1. Carga de la Máscara y generación de la **Zona de Contexto dilatada** (`cv.dilate`).
-  2. Conversión de la Portada Original y la Imagen Limpia a escala de grises (`cv.COLOR_RGBA2GRAY`).
-  3. Detección de puntos clave y descriptores con `cv.ORB(10000)`.
-  4. Coincidencia con `cv.BFMatcher` usando distancia de Hamming (`cv.NORM_HAMMING`).
-  5. Filtrado de matches mediante el Test de Razón de Lowe (límite `0.80`) y clasificación según su proximidad a la Zona de Contexto de la Máscara.
-  6. Cálculo de la matriz homográfica con `cv.findHomography` usando `cv.RANSAC` (umbral `5.0`).
-  7. Validación de inliers ($\ge 4$) y aplicación de la homografía $H$ (con fallback directo 1:1 solo si `paramFallbackDirect` está activado).
-  8. Transformación de perspectiva de la imagen limpia con `cv.warpPerspective` usando interpolación lineal (`cv.INTER_LINEAR`).
+- **Pre-normalización sin aliasing:** Si la imagen limpia es mayor que la portada original (incluyendo tras Waifu2x 2x/4x), se normaliza primero a la resolución de la portada mediante `cv.INTER_AREA` (o `cv.INTER_CUBIC` al ampliar). Esto elimina aliasing y garantiza que la validación del determinante (`0.5 < det < 2.0`) sea invariante a diferencias de resolución.
+- **Modos de Alineación (`#paramAlignMode`):**
+  - `autoEcc` (**Automática Precisa — por defecto**): Etapa 1 gruesa con `cv.ORB(6000)` aplicando la **máscara invertida (`invMask`)** sobre la portada para excluir el texto + `cv.estimateAffine2D` (RANSAC `3.0 px`); Etapa 2 de refinamiento fotométrico subpíxel `cv.findTransformECC` (`cv.MOTION_AFFINE`) en pirámide (`0.25x → 0.5x`) usando `invMask`, con degradación segura automática a ORB o 1:1 si no converge.
+  - `homography` (**Perspectiva / Homografía**): Mismo flujo de 2 etapas con `cv.findHomography` y `cv.MOTION_HOMOGRAPHY` (3×3) validando términos proyectivos.
+  - `direct` (**Directa 1:1**): Conserva geometría 1:1 sin deformación proyectiva/afín.
+- **Refinamiento Local por Región (`#paramLocalRefine`, opcional):** Ejecuta `cv.connectedComponentsWithStats` sobre la máscara y aplica `cv.findTransformECC` (`cv.MOTION_TRANSLATION`, acotado a `±4 px` y correlación $\ge 0.90$) sobre el anillo exterior de cada isla independiente.
+- **Ajuste Fino Manual (`#paramOffsetX` / `#paramOffsetY`):** Permite desplazar el parche en pasos de `0.5 px` componiendo una traslación exacta en la matriz final antes del único resampleo (`cv.INTER_CUBIC | cv.WARP_INVERSE_MAP`).
 
-### 4. Métodos de Ajuste de Color (`cleaner.js`)
+### 4. Ajuste de Color por Región, Alcances e Intensidad (`cleaner.js`)
 
-- Los modos **Ajuste General** (`paramColorMatch`) y **Ajuste Local** (`paramColorLocal`) son mutuamente exclusivos en la interfaz.
-- **Estadísticas (Stats)**: Coincidencia de media y desviación estándar canal por canal en espacio RGB.
-- **Reinhard**: Igualación de media y desviación estándar en el espacio perceptual Lab (`cv.COLOR_RGB2Lab` y vuelta).
-- **LUT (Histogram Matching)**: Mapeo de histogramas mediante igualación de la función de distribución acumulada (CDF) vía `cv.calcHist` y `cv.LUT`.
-- **Modo Local (`paramColorLocal`)**:
-  1. Dilata la máscara usando un kernel de unos (`cv.dilate`) del tamaño indicado en `paramDilate`.
-  2. Resta la máscara original a la dilatada para obtener un **anillo de contexto de fondo**.
-  3. Calcula las estadísticas de color únicamente sobre ese anillo de contexto.
-  4. Aplica la corrección de color e inserta (`copyTo`) únicamente en los píxeles internos de la máscara original.
+- **Alcances (`#paramColorScope`):**
+  - `perRegion` (**Por Región Independiente — por defecto**): Usa `cv.connectedComponentsWithStats` para ajustar cada bloque de texto con las estadísticas de su propio anillo exterior (`dilate(isla, dilatePx) & ~maskGlobal`) y escribe el resultado incluyendo el margen de difuminado (`ceil(blurSigma * 3) + 4 px`) para evitar halos en los bordes.
+  - `ring` (**Anillo Unificado**): Calcula sobre el anillo exterior conjunto alrededor de toda la máscara.
+  - `global` (**Global sin texto**): Calcula sobre `invMask` excluyendo todo el texto.
+  - `none` (**Desactivado**): Mantiene el color original de la imagen limpia.
+- **Métodos (`#paramMethod`):** Estadísticas RGB (`stats`), Reinhard en espacio perceptual Lab (`reinhard`) y mapeo de histogramas CDF (`lut`), modulables con `#paramColorStrength` (`0–100%`).
 
-### 5. Mezcla Final y Compresión de Descarga (`cleaner.js`)
+### 5. Expansión de Máscara, Fusión y Exportación PNG (`cleaner.js`)
 
-- Aplica un difuminado gaussiano (`cv.GaussianBlur`) sobre la máscara gris (`maskGray`) usando `paramBlur`.
-- La mezcla final opera sobre arrays `Uint8ClampedArray` con la fórmula:
-  $$\text{Resultado} = \text{Original} \times (1 - M) + \text{LimpiaAlineadaCorregida} \times M$$
-  donde $M$ es el valor del píxel de la máscara difuminada normalizado $[0, 1]$.
-- **Exportación PNG Optimizado**: Utiliza `UPNG.js` asistida por `pako` para codificar la imagen restaurada final (`portada_limpia_restaurada.png`).
+- **Expansión/Contracción (`#paramMaskExpand`):** Aplica morfología elíptica (`cv.dilate` / `cv.erode`, `-10` a `+25 px`) antes del difuminado.
+- **Modos de Fusión (`#paramBlendMode`):**
+  - `gaussian`: Difuminado gaussiano (`cv.GaussianBlur`) con `paramBlur` y mezcla alfa exacta que deja intactos los píxeles donde `blurredMask === 0`.
+  - `multiband`: Pirámide Laplaciana de 4 niveles (`cv.pyrDown` / `cv.pyrUp` con padding reflectante), acotada estrictamente a una zona segura alrededor de la máscara para garantizar 0 píxeles alterados en el resto del arte.
+- **Exportación PNG Sin Pérdida:** Codifica con `UPNG.js` + `pako` y hereda el nombre base del archivo original (`<nombre>_limpia.png`). La vista previa del visor utiliza `ObjectURL` PNG sin recompresión JPEG.
 
-### 6. Editor de Máscara Interactivo (`cleaner.js`)
+### 6. Auto-Máscara por Diferencia (Histéresis) y Editor con Carriles Laterales (`cleaner.js`)
 
-- **Estructura**: Un wrapper `.canvasWrapper` dentro de `.editorCanvasContainer` cuyas dimensiones visibles se calculan dinámicamente al abrir `<dialog id="maskModal">` (`container.clientWidth` / `clientHeight`).
-- **Zoom y Pan**: Modifican `translate(editorPanX, editorPanY) scale(editorScale)` mediante rueda del ratón, arrastre con botón derecho o central, herramienta Mover, barra espaciadora o gesto táctil.
-- **Conversión de Coordenadas**: Las coordenadas de pantalla se transforman al espacio local del canvas restando el desplazamiento, dividiendo entre `editorScale` y escalando a la resolución nativa de `paintCanvas`.
-- **Edición de Máscaras Opacas**: Si una máscara subida externamente no tiene canal alfa, los píxeles oscuros ($R,G,B < 50$) se convierten a transparente y los claros a blanco sólido.
-- **Deshacer (Undo)**: Soporta `Ctrl+Z` / `Cmd+Z` mediante `undoStack` con un máximo de `25` capturas `getImageData` (solo cuando `#maskModal` está abierto y `#confirmModal` cerrado).
-- **Confirmación Integrada**: El borrado total (`#editorClear`) utiliza el diálogo personalizado `<dialog id="confirmModal">` mediante `AppShared.showCustomConfirm`.
-- **Estabilidad del Slider**: Rango de opacidad con paso `0.1` y etiqueta formateada con `toFixed(1)` de ancho fijo en CSS.
+- **Auto-Máscara Lab con Doble Umbral (`#btnAutoMask` y `#editorAutoMask`):** Alinea rápidamente con ECC (`0.5x`), calcula distancia perceptual `ΔE` en espacio `Lab` tras suavizado ligero (`3×3`, `σ = 1.0`) y aplica **histéresis de doble umbral**: semillas fuertes (`Umbral ΔE`, rango `6–50`, apertura mínima `3×3` para preservar trazos finos) combinadas con crecimiento conectado de umbral suave (`Captura de Glow y Trazos`, `0–100%`) acotado alrededor de cada semilla + `Expansión` (`0–60 px`).
+- **Editor (`#maskModal`):** Modal casi pantalla completa (`94dvh × min(1280px, 96dvw)`) con cabecera única (`Cancelar`, `Guardar Máscara`, popover `?` de atajos) y **dos carriles laterales independientes** (`56 px` colapsados a iconos → `196 px` expandidos individualmente como overlay `--surfaceGlass` sin desplazar la portada; dock horizontal inferior en móvil `<= 768px`). Los sliders y selectores (`Tamaño` `2–300 px` + presets rápidos, `Opacidad`, `Tinte` Magenta/Cian/Verde/Blanco, `Auto-detectar`) abren como **flyouts flotantes `popover="auto"`** al hacer clic/toque, cerrándose automáticamente al pintar o hacer clic fuera. Incluye `Pincel`, `Rectángulo`, `Borrador`, `Mover`, `Undo`/`Redo` (`25` estados), `Ver Limpia`, descarga PNG y exportación canónica blanco sólido + alfa transparente.
 
 ### 7. Visor Comparador Reutilizable (`shared.js`)
 
-- `AppShared.createCompareViewer` gestiona tanto el visor inline de **Limpieza de Portadas** (`#cleanerCompareViewer`) como el visor en diálogo a pantalla completa de **Escalado por Lotes** (`#compareModal` / `#modalCompareViewer`).
-- El manejador `.compareHandle` es hijo estático de `.compareViewer` con `role="slider"` enfocable (`tabindex="0"`), permitiendo arrastrar el divisor y hacer zoom/paneo 1:1 mediante **Pointer Events** (`pointerdown`, `pointermove`, `pointerup`, `pointercancel` + `setPointerCapture`), protección multi-toque (`activePointerId`) y ajuste fino por teclado (`ArrowLeft`/`ArrowRight`/`Home`/`End`).
-- El recorte de la capa superior calcula la coordenada local respecto a `panX`, `scale` y el ancho natural de la imagen resultante, aplicando `clip-path: inset(0 0 0 localPercent%)` acotado a `[0, 100]`.
+- `AppShared.createCompareViewer` gestiona tanto el visor inline de **Limpieza de Portadas** (`#cleanerCompareViewer`) como el visor a pantalla completa de **Escalado por Lotes** (`#compareModal`).
+- Soporta tres modos de inspección (`setViewMode`): `split` (deslizador con `clip-path`), `toggle` (alternancia rápida Original ↔ Resultado mediante botón o tecla `Espacio`) y `diff` (mapa de diferencias amplificado `×4`), además de mostrar la barra de diagnóstico `#cleanerStatsBar` con correlación ECC, desfase y porcentaje de píxeles modificados.
 
 ### 8. Guía Dinámica de Parámetros (`guide.js`)
 

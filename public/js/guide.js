@@ -12,50 +12,94 @@ window.AppGuide = (function () {
 
   const GUIDE_CATEGORIES = [
     {
+      id: "catAlignment",
+      title: "Alineación Híbrida (ORB + ECC)",
+      modes: ["cleaner"],
+      cards: [
+        {
+          id: "guideAlignMode",
+          header: "Modo de Alineación",
+          badge: "Híbrido ORB + ECC",
+          desc: "Determina cómo se encaja geométricamente la imagen limpia (IA) sobre la portada original, ignorando las áreas cubiertas por texto para evitar falsas coincidencias.",
+          list: [
+            {
+              strong: "Automática Precisa (ORB + ECC) [Recomendado]:",
+              text: "Combina reescalado INTER_AREA, detección gruesa ORB fuera de la máscara y refinamiento fotométrico subpíxel ECC Afín en pirámide. Corrige cambios de escala, relación de aspecto y micro-desplazamientos.",
+            },
+            {
+              strong: "Perspectiva / Homografía (ORB + ECC):",
+              text: "Aplica una matriz proyectiva 3×3 refinada con ECC. Útil si la portada limpia tiene inclinación, recorte asimétrico o deformación de perspectiva.",
+            },
+            {
+              strong: "Directa (1:1):",
+              text: "Reescala directamente sin deformación geométrica. Ideal si la imagen limpia proviene del mismo lienzo 1:1 (por ejemplo, editada en Photoshop).",
+            },
+          ],
+          tags: [
+            {
+              type: "pro",
+              label: "Resiliencia automática:",
+              text: "Si ECC no converge en una imagen muy plana, degrada automáticamente al encaje grueso ORB o 1:1 sin abortar el proceso.",
+            },
+          ],
+        },
+        {
+          id: "guideLocalRefine",
+          header: "Refinamiento Local por Región (ECC)",
+          desc: "Analiza cada zona independiente de la máscara por separado y aplica un micro-desplazamiento de traslación acotado (±4 px) usando el contorno inmediato de esa región.",
+          tags: [
+            {
+              type: "pro",
+              label: "Cuándo activarlo:",
+              text: "Útil cuando la IA desplazó ligeramente una esquina (por ejemplo, un logo o número de volumen) de forma distinta al resto de la portada.",
+            },
+            {
+              type: "con",
+              label: "Precaución:",
+              text: "Desactivado por defecto porque en fondos lisos sin textura alrededor del texto no aporta mejora adicional.",
+            },
+          ],
+        },
+        {
+          id: "guideManualOffset",
+          header: "Ajuste Fino Manual (ΔX / ΔY en px)",
+          desc: "Desplaza manualmente la imagen limpia alineada en incrementos de 0.5 px en horizontal (X) o vertical (Y).",
+          tags: [
+            {
+              type: "pro",
+              label: "Consejo:",
+              text: "Úsalo junto con el modo Alternar (Espacio) del visor si notas un salto de 1–2 px en algún trazo fino.",
+            },
+          ],
+        },
+      ],
+    },
+    {
       id: "catColor",
       title: "Ajuste y Corrección de Color",
       modes: ["cleaner"],
       cards: [
         {
-          id: "guideColorMatch",
-          header: "Modos de Ajuste de Color (General vs. Local)",
-          badge: "Seleccionar uno",
-          desc: "Determina el área de referencia donde se analiza y corrige el color. Son opciones complementarias y mutuamente exclusivas.",
-          subcards: [
+          id: "guideColorScope",
+          header: "Alcance de Color",
+          badge: "Por Región Recomendado",
+          desc: "Define qué píxeles sanos de la portada original se usan como referencia para igualar el tono y brillo de la imagen limpia.",
+          list: [
             {
-              id: "guideColorMatchSub",
-              title: "1. Ajuste General (Color Match)",
-              badge: "Por defecto",
-              desc: "Iguala la media y desviación estándar de color de toda la imagen limpia para coincidir con la portada original.",
-              tags: [
-                {
-                  type: "pro",
-                  label: "Pros:",
-                  text: "Corrige diferencias globales de brillo o tonalidad (más fría/cálida) causadas por la IA.",
-                },
-                {
-                  type: "con",
-                  label: "Contras:",
-                  text: "En ilustraciones con fondos muy heterogéneos, puede alterar tonos fuera del texto.",
-                },
-              ],
+              strong: "Por Región Independiente (Recomendado):",
+              text: "Detecta cada bloque de texto por separado (título, autor, volumen, logo) y ajusta el color de cada uno usando únicamente su anillo adyacente, extendiendo la corrección sobre el margen de difuminado para evitar halos.",
             },
             {
-              id: "guideColorLocal",
-              title: "2. Ajuste Local (Dentro de Máscara)",
-              desc: "Toma como referencia los píxeles del anillo adyacente al texto y aplica la corrección exclusivamente dentro de la máscara.",
-              tags: [
-                {
-                  type: "pro",
-                  label: "Pros:",
-                  text: "Preserva el 100% del arte original fuera del texto y fusiona el parche sobre el fondo inmediato.",
-                },
-                {
-                  type: "con",
-                  label: "Contras:",
-                  text: "Requiere que el contorno del texto tenga píxeles sanos suficientes de muestra.",
-                },
-              ],
+              strong: "Anillo Unificado:",
+              text: "Calcula una sola corrección promediando el contorno alrededor de toda la máscara.",
+            },
+            {
+              strong: "Global (Sin texto):",
+              text: "Calcula el balance sobre toda la portada excluyendo las zonas con texto.",
+            },
+            {
+              strong: "Desactivado:",
+              text: "Conserva los colores exactos de la imagen limpia sin modificarlos.",
             },
           ],
         },
@@ -65,77 +109,39 @@ window.AppGuide = (function () {
           list: [
             {
               strong: "Estadísticas (Stats - RGB):",
-              text: "Ajuste lineal rápido canal por canal. Ideal para diferencias levemente uniformes.",
+              text: "Ajuste lineal rápido canal por canal. Equilibrio excelente en la mayoría de portadas.",
             },
             {
               strong: "Reinhard (Espacio Lab):",
-              text: "Ajuste en espacio perceptual Lab. Separa brillo y color, evitando quemar pieles o degradados.",
+              text: "Ajuste en espacio perceptual Lab. Separa luminosidad y cromaticidad, evitando alterar tonos de piel o degradados suaves.",
             },
             {
               strong: "LUT (Histogram Matching):",
-              text: "Igualación no lineal de la curva de histogramas. Ideal cuando la IA alteró contraste o curvas de sombra.",
+              text: "Igualación no lineal de histogramas. Recomendado si la IA cambió el contraste o las curvas de sombra.",
             },
           ],
         },
         {
           id: "guideDilate",
           header: "Dilación de Contexto (px)",
-          desc: "Ancho en píxeles del anillo exterior alrededor del texto usado como muestra de referencia (Default: 20px).",
+          desc: "Ancho en píxeles del anillo exterior alrededor de cada bloque de texto usado como muestra de referencia (Default: 20 px).",
           tags: [
             {
               type: "pro",
               label: "Recomendación:",
-              text: "Aumentar (30-50px) para degradados amplios; reducir si hay otros dibujos pegados al texto.",
+              text: "Aumentar (30–50 px) en degradados amplios; reducir (10–15 px) si hay cambios bruscos de color pegados al texto.",
             },
           ],
         },
-      ],
-    },
-    {
-      id: "catAlignment",
-      title: "Alineación y Geometría por Homografía (IA)",
-      modes: ["cleaner"],
-      cards: [
         {
-          id: "guideHomography",
-          header: "Deformación por Homografía (Alinear IA - Beta)",
-          badge: "Recomendado para IA",
-          desc: "Aplica una transformación proyectiva de perspectiva 3x3 calculada mediante RANSAC sobre puntos clave ORB.",
+          id: "guideColorStrength",
+          header: "Intensidad de Color (%)",
+          desc: "Controla cuánto del ajuste de color calculado se mezcla sobre la imagen limpia (Default: 100%).",
           tags: [
             {
               type: "pro",
-              label: "Pros:",
-              text: "Encaja automáticamente cambios de zoom, escala o leve distorsión espacial creados por la IA.",
-            },
-            {
-              type: "con",
-              label: "Contras:",
-              text: "Desactivar solo si usas imágenes idénticas superpuestas 1:1.",
-            },
-          ],
-        },
-        {
-          id: "guideMaskPriority",
-          header: "Priorizar Puntos Cercanos a Máscara (Beta)",
-          badge: "Recomendado",
-          desc: "Filtra y prioriza los puntos de interés ORB ubicados en el área cercana a todas las regiones de la máscara.",
-          tags: [
-            {
-              type: "pro",
-              label: "Pros:",
-              text: "Asegura precisión milimétrica de alineación exactamente en las zonas donde se sustituirá el texto.",
-            },
-          ],
-        },
-        {
-          id: "guideFallbackDirect",
-          header: "Permitir Fallback a Alineación Directa (1:1)",
-          desc: "Permite sobreposición directa 1:1 sin perspectiva si la homografía detecta pocos puntos (Default: Desactivado).",
-          tags: [
-            {
-              type: "con",
-              label: "Advertencia:",
-              text: "Mantener desmarcado al usar imágenes de IA, ya que el 1:1 desalineará el parche si hubo cambios de zoom.",
+              label: "Cuándo bajarlo:",
+              text: "Bajar al 40–70% si un objeto de color muy saturado junto al texto sesga ligeramente el tono del parche.",
             },
           ],
         },
@@ -143,18 +149,44 @@ window.AppGuide = (function () {
     },
     {
       id: "catBlur",
-      title: "Suavizado y Bordes de Fusión",
+      title: "Fusión, Bordes y Auto-Máscara",
       modes: ["cleaner"],
       cards: [
         {
+          id: "guideMaskExpand",
+          header: "Expansión de Máscara (px)",
+          desc: "Expande (valores positivos) o contrae (valores negativos) la máscara morfológicamente antes de fusionar, sin tener que reabrir el editor (Default: 0 px).",
+          tags: [
+            {
+              type: "pro",
+              label: "Uso rápido:",
+              text: "Aumentar a +3/+6 px si quedaron restos de resplandor exterior o sombras de las letras alrededor del contorno.",
+            },
+          ],
+        },
+        {
           id: "guideBlur",
           header: "Difuminado del Borde (Blur px)",
-          desc: "Radio de suavizado gaussiano aplicado al contorno de la máscara para fusión (Default: 4px).",
+          desc: "Radio de suavizado gaussiano aplicado al contorno de la máscara para lograr una transición imperceptible (Default: 4 px).",
           tags: [
             {
               type: "pro",
               label: "Recomendación:",
-              text: "Aumentar (6-10px) si los bordes del parche se notan marcados; reducir si hay trazos finos cerca.",
+              text: "Subir a 6–10 px si el corte se nota; bajar a 1.5–3 px cerca de líneas finas o contornos muy nítidos.",
+            },
+          ],
+        },
+        {
+          id: "guideBlendMode",
+          header: "Modo de Fusión (Gaussiano vs. Multibanda)",
+          list: [
+            {
+              strong: "Difuminado Gaussiano (Estándar):",
+              text: "Mezcla alfa clásica rápida y predecible. Garantiza 0 píxeles modificados fuera del radio de blur.",
+            },
+            {
+              strong: "Multibanda (Pirámide Laplaciana):",
+              text: "Combina iluminación y degradados a frecuencias bajas con un radio más suave mientras mantiene nítido el trazo fino en el borde, acotando estrictamente los cambios a la zona de máscara.",
             },
           ],
         },

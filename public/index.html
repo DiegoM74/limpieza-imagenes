@@ -14,7 +14,7 @@
       rel="stylesheet"
       referrerpolicy="no-referrer"
     />
-    <link rel="stylesheet" href="css/style.css?v=3.3" />
+    <link rel="stylesheet" href="css/style.css?v=4.1" />
     <link rel="icon" href="img/favicon.ico" type="image/x-icon" />
   </head>
   <body>
@@ -113,6 +113,7 @@
               </p>
             </div>
             <div class="dzPreview" id="previewCover" hidden></div>
+            <div class="dzMeta" id="metaCover" hidden></div>
             <button
               type="button"
               class="btnRemoveFile"
@@ -151,6 +152,7 @@
               </p>
             </div>
             <div class="dzPreview" id="previewClean" hidden></div>
+            <div class="dzMeta" id="metaClean" hidden></div>
             <button
               type="button"
               class="btnRemoveFile"
@@ -182,17 +184,34 @@
               <h3>
                 <label for="inputMask" class="dzTrigger">Máscara PNG</label>
               </h3>
-              <p id="descMask">Sube la máscara o usa el editor</p>
-              <button
-                type="button"
-                id="btnPaintMask"
-                class="btn btnSecondary btnSm"
-                disabled
-              >
-                Pintar Máscara
-              </button>
+              <p id="descMask">Sube la máscara, píntala o detéctala</p>
+              <div class="dzMaskActions">
+                <button
+                  type="button"
+                  id="btnPaintMask"
+                  class="btn btnSecondary btnSm"
+                  disabled
+                >
+                  <svg class="svgIconXs" aria-hidden="true">
+                    <use href="img/icons.svg#brushIcon"></use>
+                  </svg>
+                  <span>Pintar</span>
+                </button>
+                <button
+                  type="button"
+                  id="btnAutoMask"
+                  class="btn btnSecondary btnSm"
+                  disabled
+                >
+                  <svg class="svgIconXs" aria-hidden="true">
+                    <use href="img/icons.svg#wandIcon"></use>
+                  </svg>
+                  <span>Auto-detectar</span>
+                </button>
+              </div>
             </div>
             <div class="dzPreview" id="previewMask" hidden></div>
+            <div class="dzMeta" id="metaMask" hidden></div>
             <button
               type="button"
               class="btnEditMask"
@@ -265,25 +284,25 @@
         </div>
 
         <div class="parametersGrid">
-          <!-- Ajuste de Color (Limpieza) -->
+          <!-- Alineación (Limpieza) -->
           <fieldset class="paramGroup" data-tool="cleaner">
-            <legend class="paramLegend">Ajuste de Color</legend>
+            <legend class="paramLegend">Alineación</legend>
             <div class="controlRow">
-              <label class="checkboxContainer" for="paramColorMatch">
-                <input
-                  type="checkbox"
-                  id="paramColorMatch"
-                  name="paramColorMatch"
-                  class="checkboxInput"
-                  checked
-                />
-                <span>Ajustar Color General (Color Match)</span>
-              </label>
+              <label for="paramAlignMode">Modo de Alineación:</label>
+              <select id="paramAlignMode" name="paramAlignMode">
+                <option value="autoEcc" selected>
+                  Automática Precisa (ORB + ECC)
+                </option>
+                <option value="homography">
+                  Perspectiva / Homografía (ORB + ECC)
+                </option>
+                <option value="direct">Directa (1:1)</option>
+              </select>
               <button
                 type="button"
                 class="btnInfoIcon"
-                data-guide-target="guideColorMatch"
-                aria-label="Información sobre Ajuste de Color General"
+                data-guide-target="guideAlignMode"
+                aria-label="Información sobre Modo de Alineación"
               >
                 <svg class="svgIconXs" aria-hidden="true">
                   <use href="img/icons.svg#infoIcon"></use>
@@ -291,20 +310,101 @@
               </button>
             </div>
             <div class="controlRow">
-              <label class="checkboxContainer" for="paramColorLocal">
+              <label class="checkboxContainer" for="paramLocalRefine">
                 <input
                   type="checkbox"
-                  id="paramColorLocal"
-                  name="paramColorLocal"
+                  id="paramLocalRefine"
+                  name="paramLocalRefine"
                   class="checkboxInput"
                 />
-                <span>Ajustar Color Local (Dentro de Máscara)</span>
+                <span>Refinamiento Local por Región (ECC)</span>
               </label>
               <button
                 type="button"
                 class="btnInfoIcon"
-                data-guide-target="guideColorLocal"
-                aria-label="Información sobre Ajuste de Color Local"
+                data-guide-target="guideLocalRefine"
+                aria-label="Información sobre Refinamiento Local por Región"
+              >
+                <svg class="svgIconXs" aria-hidden="true">
+                  <use href="img/icons.svg#infoIcon"></use>
+                </svg>
+              </button>
+            </div>
+            <div class="controlRow">
+              <label for="paramOffsetX">Ajuste Fino Manual (px):</label>
+              <div class="offsetInputsGroup">
+                <label class="offsetField" for="paramOffsetX">
+                  <span class="offsetAxis">X</span>
+                  <input
+                    type="number"
+                    id="paramOffsetX"
+                    name="paramOffsetX"
+                    class="offsetInput"
+                    min="-20"
+                    max="20"
+                    step="0.5"
+                    value="0"
+                    inputmode="decimal"
+                    aria-label="Desplazamiento horizontal manual en píxeles"
+                  />
+                </label>
+                <label class="offsetField" for="paramOffsetY">
+                  <span class="offsetAxis">Y</span>
+                  <input
+                    type="number"
+                    id="paramOffsetY"
+                    name="paramOffsetY"
+                    class="offsetInput"
+                    min="-20"
+                    max="20"
+                    step="0.5"
+                    value="0"
+                    inputmode="decimal"
+                    aria-label="Desplazamiento vertical manual en píxeles"
+                  />
+                </label>
+                <button
+                  type="button"
+                  id="btnResetOffset"
+                  class="btn btnSecondary btnXs"
+                  title="Restablecer ajuste manual a 0"
+                  aria-label="Restablecer ajuste manual a 0"
+                  hidden
+                >
+                  0
+                </button>
+              </div>
+              <button
+                type="button"
+                class="btnInfoIcon"
+                data-guide-target="guideManualOffset"
+                aria-label="Información sobre Ajuste Fino Manual"
+              >
+                <svg class="svgIconXs" aria-hidden="true">
+                  <use href="img/icons.svg#infoIcon"></use>
+                </svg>
+              </button>
+            </div>
+          </fieldset>
+
+          <!-- Ajuste de Color (Limpieza) -->
+          <fieldset class="paramGroup" data-tool="cleaner">
+            <legend class="paramLegend">Ajuste de Color</legend>
+            <div class="controlRow">
+              <label for="paramColorScope">Alcance de Color:</label>
+              <select id="paramColorScope" name="paramColorScope">
+                <option value="perRegion" selected>
+                  Por Región Independiente (Recomendado)
+                </option>
+                <option value="ring">Anillo Unificado</option>
+                <option value="global">Global (Sin texto)</option>
+                <option value="none">Desactivado</option>
+              </select>
+              <button
+                type="button"
+                class="btnInfoIcon"
+                data-guide-target="guideColorScope"
+                aria-label="Información sobre Alcance de Color"
               >
                 <svg class="svgIconXs" aria-hidden="true">
                   <use href="img/icons.svg#infoIcon"></use>
@@ -314,7 +414,7 @@
             <div class="controlRow">
               <label for="paramMethod">Método de Ajuste:</label>
               <select id="paramMethod" name="paramMethod">
-                <option value="stats" selected>Estadísticas (Stats)</option>
+                <option value="stats" selected>Estadísticas (Stats RGB)</option>
                 <option value="reinhard">Reinhard (Espacio Lab)</option>
                 <option value="lut">LUT (Histogram Matching)</option>
               </select>
@@ -356,70 +456,67 @@
                 </svg>
               </button>
             </div>
+            <div class="controlRow">
+              <label for="paramColorStrength">Intensidad de Color:</label>
+              <div class="sliderValContainer">
+                <input
+                  type="range"
+                  id="paramColorStrength"
+                  name="paramColorStrength"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="100"
+                  aria-valuetext="100%"
+                />
+                <output
+                  class="sliderValue"
+                  id="valColorStrength"
+                  for="paramColorStrength"
+                  >100%</output
+                >
+              </div>
+              <button
+                type="button"
+                class="btnInfoIcon"
+                data-guide-target="guideColorStrength"
+                aria-label="Información sobre Intensidad de Color"
+              >
+                <svg class="svgIconXs" aria-hidden="true">
+                  <use href="img/icons.svg#infoIcon"></use>
+                </svg>
+              </button>
+            </div>
           </fieldset>
 
-          <!-- Alineación y Bordes (Limpieza) -->
+          <!-- Fusión y Bordes (Limpieza) -->
           <fieldset class="paramGroup" data-tool="cleaner">
-            <legend class="paramLegend">Alineación y Bordes</legend>
+            <legend class="paramLegend">Fusión y Bordes</legend>
             <div class="controlRow">
-              <label class="checkboxContainer" for="paramHomography">
+              <label for="paramMaskExpand">Expansión de Máscara (px):</label>
+              <div class="sliderValContainer">
                 <input
-                  type="checkbox"
-                  id="paramHomography"
-                  name="paramHomography"
-                  class="checkboxInput"
-                  checked
+                  type="range"
+                  id="paramMaskExpand"
+                  name="paramMaskExpand"
+                  min="-10"
+                  max="25"
+                  step="1"
+                  value="0"
+                  aria-valuetext="0 px"
                 />
-                <span>Deformación por Homografía (Alinear IA - Beta)</span>
-              </label>
+                <output
+                  class="sliderValue"
+                  id="valMaskExpand"
+                  for="paramMaskExpand"
+                  >0</output
+                >
+              </div>
               <button
                 type="button"
                 class="btnInfoIcon"
-                data-guide-target="guideHomography"
-                aria-label="Información sobre Deformación por Homografía"
-              >
-                <svg class="svgIconXs" aria-hidden="true">
-                  <use href="img/icons.svg#infoIcon"></use>
-                </svg>
-              </button>
-            </div>
-            <div class="controlRow">
-              <label class="checkboxContainer" for="paramMaskPriority">
-                <input
-                  type="checkbox"
-                  id="paramMaskPriority"
-                  name="paramMaskPriority"
-                  class="checkboxInput"
-                  checked
-                />
-                <span>Priorizar Puntos Cercanos a Máscara (Beta)</span>
-              </label>
-              <button
-                type="button"
-                class="btnInfoIcon"
-                data-guide-target="guideMaskPriority"
-                aria-label="Información sobre Priorizar Puntos Cercanos a Máscara"
-              >
-                <svg class="svgIconXs" aria-hidden="true">
-                  <use href="img/icons.svg#infoIcon"></use>
-                </svg>
-              </button>
-            </div>
-            <div class="controlRow">
-              <label class="checkboxContainer" for="paramFallbackDirect">
-                <input
-                  type="checkbox"
-                  id="paramFallbackDirect"
-                  name="paramFallbackDirect"
-                  class="checkboxInput"
-                />
-                <span>Permitir Fallback a Alineación Directa (1:1)</span>
-              </label>
-              <button
-                type="button"
-                class="btnInfoIcon"
-                data-guide-target="guideFallbackDirect"
-                aria-label="Información sobre Fallback a Alineación Directa"
+                data-guide-target="guideMaskExpand"
+                aria-label="Información sobre Expansión de Máscara"
               >
                 <svg class="svgIconXs" aria-hidden="true">
                   <use href="img/icons.svg#infoIcon"></use>
@@ -448,6 +545,27 @@
                 class="btnInfoIcon"
                 data-guide-target="guideBlur"
                 aria-label="Información sobre Difuminado del Borde"
+              >
+                <svg class="svgIconXs" aria-hidden="true">
+                  <use href="img/icons.svg#infoIcon"></use>
+                </svg>
+              </button>
+            </div>
+            <div class="controlRow">
+              <label for="paramBlendMode">Modo de Fusión:</label>
+              <select id="paramBlendMode" name="paramBlendMode">
+                <option value="gaussian" selected>
+                  Difuminado Gaussiano (Estándar)
+                </option>
+                <option value="multiband">
+                  Multibanda (Pirámide Laplaciana)
+                </option>
+              </select>
+              <button
+                type="button"
+                class="btnInfoIcon"
+                data-guide-target="guideBlendMode"
+                aria-label="Información sobre Modo de Fusión"
               >
                 <svg class="svgIconXs" aria-hidden="true">
                   <use href="img/icons.svg#infoIcon"></use>
@@ -634,29 +752,83 @@
           <h2 class="sectionTitle">3. Comparación y Descarga</h2>
 
           <div class="cleanerResultActions">
-            <button
-              type="button"
-              id="btnResetView"
-              class="btn btnSecondary btnSm"
-            >
-              <svg class="svgIconSm" aria-hidden="true">
-                <use href="img/icons.svg#resetIcon"></use>
-              </svg>
-              <span>Restablecer Vista</span>
-            </button>
+            <div class="cleanerViewerToolbar">
+              <div
+                class="viewerModeGroup"
+                id="viewerModeGroup"
+                data-active-view="split"
+                role="group"
+                aria-label="Modo de inspección del resultado"
+              >
+                <span class="viewerModeIndicator" aria-hidden="true"></span>
+                <button
+                  type="button"
+                  class="viewerModeBtn active"
+                  data-view-mode="split"
+                  aria-pressed="true"
+                >
+                  Divisor
+                </button>
+                <button
+                  type="button"
+                  class="viewerModeBtn"
+                  data-view-mode="toggle"
+                  aria-pressed="false"
+                >
+                  Alternar
+                </button>
+                <button
+                  type="button"
+                  class="viewerModeBtn"
+                  data-view-mode="diff"
+                  aria-pressed="false"
+                >
+                  Diferencias
+                </button>
+              </div>
+              <button
+                type="button"
+                id="btnToggleOriginal"
+                class="btn btnSecondary btnSm"
+                aria-pressed="false"
+                hidden
+              >
+                <svg class="svgIconSm" aria-hidden="true">
+                  <use href="img/icons.svg#eyeIcon"></use>
+                </svg>
+                <span>Ver Original (Espacio)</span>
+              </button>
+              <button
+                type="button"
+                id="btnResetView"
+                class="btn btnSecondary btnSm"
+              >
+                <svg class="svgIconSm" aria-hidden="true">
+                  <use href="img/icons.svg#resetIcon"></use>
+                </svg>
+                <span>Restablecer Vista</span>
+              </button>
+            </div>
             <button type="button" id="btnDownloadCleaner" class="btn btnSuccess">
               <svg class="svgIconSm" aria-hidden="true">
                 <use href="img/icons.svg#downloadIcon"></use>
               </svg>
-              <span>Descargar Resultado</span>
+              <span>Descargar PNG</span>
             </button>
           </div>
 
-          <p class="viewerInstructions">
+          <div
+            id="cleanerStatsBar"
+            class="cleanerStatsBar"
+            aria-live="polite"
+            hidden
+          ></div>
+
+          <p class="viewerInstructions" id="cleanerViewerInstructions">
             <svg class="svgIconSm" aria-hidden="true">
               <use href="img/icons.svg#infoIcon"></use>
             </svg>
-            <span
+            <span id="cleanerViewerInstructionsText"
               >Usa la rueda del mouse para hacer <strong>Zoom</strong> y
               arrastra la imagen para moverla. Arrastra la barra central para
               comparar.</span
@@ -664,7 +836,12 @@
           </p>
 
           <div class="compareViewerOuter">
-            <div class="compareViewer" id="cleanerCompareViewer">
+            <div
+              class="compareViewer"
+              id="cleanerCompareViewer"
+              tabindex="0"
+              aria-label="Visor de comparación de portada"
+            >
               <div class="viewerPanZoom" id="cleanerViewerPanZoom">
                 <img
                   id="cleanerImgBefore"
@@ -675,6 +852,12 @@
                   id="cleanerImgAfter"
                   class="compareImgAfter"
                   alt="Resultado"
+                />
+                <img
+                  id="cleanerImgDiff"
+                  class="compareImgDiff"
+                  alt="Mapa de diferencias"
+                  hidden
                 />
               </div>
               <div
@@ -747,130 +930,629 @@
       closedby="any"
       aria-labelledby="maskModalTitle"
     >
-      <div class="modalContent">
-        <div class="modalHeader">
+      <div class="modalContent maskModalContent">
+        <div class="modalHeader maskModalHeader">
           <h2 id="maskModalTitle">Dibujar Máscara de Limpieza</h2>
-          <button
-            type="button"
-            class="closeModalBtn"
-            id="maskModalClose"
-            aria-label="Cerrar editor de máscara"
-          >
-            <svg class="svgIconSm" aria-hidden="true">
-              <use href="img/icons.svg#closeIcon"></use>
-            </svg>
-          </button>
-        </div>
-        <div class="modalBody">
-          <p class="modalTip">
-            Pinta con color blanco sólido sobre las letras o áreas que deseas
-            eliminar. El resto del arte original se conservará intacto.
-          </p>
-
-          <div class="editorControls">
-            <div
-              class="controlRow toolsRow"
-              role="toolbar"
-              aria-label="Herramientas de máscara"
+          <div class="maskHeaderActions">
+            <button
+              type="button"
+              id="editorShortcutsBtn"
+              class="btn btnSecondary btnSm editorHeaderIconBtn"
+              popovertarget="editorShortcutsPopover"
+              aria-label="Atajos de teclado"
+              title="Atajos de teclado"
             >
-              <button
-                type="button"
-                id="editorToolBrush"
-                class="btn btnPrimary btnSm active"
-                aria-pressed="true"
-              >
-                <svg class="svgIconSm" aria-hidden="true">
-                  <use href="img/icons.svg#brushIcon"></use>
-                </svg>
-                <span>Pincel</span>
-              </button>
-              <button
-                type="button"
-                id="editorToolEraser"
-                class="btn btnSecondary btnSm"
-                aria-pressed="false"
-              >
-                <svg class="svgIconSm" aria-hidden="true">
-                  <use href="img/icons.svg#eraserIcon"></use>
-                </svg>
-                <span>Borrador</span>
-              </button>
-              <button
-                type="button"
-                id="editorToolPan"
-                class="btn btnSecondary btnSm"
-                aria-pressed="false"
-              >
-                <svg class="svgIconSm" aria-hidden="true">
-                  <use href="img/icons.svg#panIcon"></use>
-                </svg>
-                <span>Mover</span>
-              </button>
-              <button
-                type="button"
-                id="editorClear"
-                class="btn btnDangerSoft btnSm"
-              >
-                <svg class="svgIconSm" aria-hidden="true">
-                  <use href="img/icons.svg#trashIcon"></use>
-                </svg>
-                <span>Limpiar Todo</span>
-              </button>
-            </div>
-
-            <div class="controlRow settingsRow">
-              <div class="sliderGroup">
-                <label for="editorBrushSize">Tamaño:</label>
-                <input
-                  type="range"
-                  id="editorBrushSize"
-                  name="editorBrushSize"
-                  min="2"
-                  max="100"
-                  value="20"
-                  aria-valuetext="20 px"
-                />
-                <span class="sliderReadout">
-                  <output id="editorValBrushSize" for="editorBrushSize"
-                    >20</output
-                  ><span class="unit">px</span>
-                </span>
-                <div class="brushPreviewContainer" aria-hidden="true">
-                  <div class="brushPreviewCircle" id="brushPreview"></div>
-                </div>
-              </div>
-
-              <div class="sliderGroup">
-                <label for="editorOpacity">Opacidad:</label>
-                <input
-                  type="range"
-                  id="editorOpacity"
-                  name="editorOpacity"
-                  min="0.1"
-                  max="1.0"
-                  step="0.1"
-                  value="0.7"
-                  aria-valuetext="0.7"
-                />
-                <output id="editorValOpacity" for="editorOpacity">0.7</output>
-              </div>
-            </div>
+              <svg class="svgIconSm" aria-hidden="true">
+                <use href="img/icons.svg#helpIcon"></use>
+              </svg>
+            </button>
+            <button type="button" id="editorCancel" class="btn btnSecondary btnSm">
+              Cancelar
+            </button>
+            <button type="button" id="editorSave" class="btn btnSuccess btnSm">
+              Guardar Máscara
+            </button>
+            <button
+              type="button"
+              class="closeModalBtn"
+              id="maskModalClose"
+              aria-label="Cerrar editor de máscara"
+            >
+              <svg class="svgIconSm" aria-hidden="true">
+                <use href="img/icons.svg#closeIcon"></use>
+              </svg>
+            </button>
           </div>
+        </div>
 
-          <div class="editorCanvasContainer">
+        <p id="editorStatus" class="visuallyHidden" role="status"></p>
+
+        <div class="editorWorkspace" id="editorWorkspace">
+          <!-- Carril Izquierdo: Herramientas de Dibujo e Historial -->
+          <aside
+            class="editorRail editorRailLeft"
+            id="editorRailLeft"
+            data-expanded="false"
+            aria-label="Panel izquierdo de herramientas"
+          >
+            <div
+              class="editorRailToolbar"
+              id="editorLeftToolbar"
+              role="toolbar"
+              aria-orientation="vertical"
+              focusgroup="toolbar wrap block"
+              aria-label="Herramientas de dibujo e historial"
+              aria-controls="editorPaintCanvas"
+            >
+              <div
+                class="railGroup"
+                role="group"
+                aria-label="Herramientas de dibujo"
+              >
+                <button
+                  type="button"
+                  id="editorToolBrush"
+                  class="railBtn editorToggleBtn"
+                  aria-pressed="true"
+                  aria-label="Pincel"
+                  title="Pincel (B)"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#brushIcon"></use>
+                  </svg>
+                  <span class="railLabel">Pincel</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorToolRect"
+                  class="railBtn editorToggleBtn"
+                  aria-pressed="false"
+                  aria-label="Rectángulo"
+                  title="Rectángulo (R)"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#rectIcon"></use>
+                  </svg>
+                  <span class="railLabel">Rectángulo</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorToolEraser"
+                  class="railBtn editorToggleBtn"
+                  aria-pressed="false"
+                  aria-label="Borrador"
+                  title="Borrador (E)"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#eraserIcon"></use>
+                  </svg>
+                  <span class="railLabel">Borrador</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorToolPan"
+                  class="railBtn editorToggleBtn"
+                  aria-pressed="false"
+                  aria-label="Mover lienzo"
+                  title="Mover lienzo (Espacio)"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#panIcon"></use>
+                  </svg>
+                  <span class="railLabel">Mover</span>
+                </button>
+              </div>
+
+              <span
+                class="railSeparator"
+                role="separator"
+                aria-orientation="horizontal"
+              ></span>
+
+              <div class="railGroup" role="group" aria-label="Historial">
+                <button
+                  type="button"
+                  id="editorUndo"
+                  class="railBtn"
+                  aria-disabled="true"
+                  aria-label="Deshacer"
+                  title="Deshacer (Ctrl+Z)"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#undoIcon"></use>
+                  </svg>
+                  <span class="railLabel">Deshacer</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorRedo"
+                  class="railBtn"
+                  aria-disabled="true"
+                  aria-label="Rehacer"
+                  title="Rehacer (Ctrl+Y)"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#redoIcon"></use>
+                  </svg>
+                  <span class="railLabel">Rehacer</span>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="editorExpandLeft"
+              class="railBtn railExpandBtn"
+              aria-expanded="false"
+              aria-controls="editorRailLeft"
+              aria-label="Expandir etiquetas de herramientas"
+              title="Mostrar u ocultar nombres"
+            >
+              <svg class="svgIconSm railExpandIcon" aria-hidden="true">
+                <use href="img/icons.svg#chevronRightIcon"></use>
+              </svg>
+              <span class="railLabel">Contraer</span>
+            </button>
+          </aside>
+
+          <!-- Lienzo Central a Máxima Altura -->
+          <div class="editorCanvasContainer" id="editorCanvasContainer">
             <div class="canvasWrapper">
               <canvas id="editorBgCanvas"></canvas>
               <canvas id="editorPaintCanvas"></canvas>
+              <canvas id="editorOverlayCanvas"></canvas>
             </div>
           </div>
+
+          <!-- Carril Derecho: Propiedades y Utilidades -->
+          <aside
+            class="editorRail editorRailRight"
+            id="editorRailRight"
+            data-expanded="false"
+            aria-label="Panel derecho de propiedades y utilidades"
+          >
+            <div
+              class="editorRailToolbar"
+              id="editorRightToolbar"
+              role="toolbar"
+              aria-orientation="vertical"
+              focusgroup="toolbar wrap block"
+              aria-label="Propiedades del pincel y utilidades"
+              aria-controls="editorPaintCanvas"
+            >
+              <div
+                class="railGroup"
+                role="group"
+                aria-label="Propiedades del pincel"
+              >
+                <button
+                  type="button"
+                  id="editorSizeTrigger"
+                  class="railBtn railFlyoutTrigger"
+                  popovertarget="editorSizePopover"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                  aria-label="Tamaño del pincel"
+                  title="Tamaño del pincel ([ / ])"
+                >
+                  <span class="railBadgeIcon" aria-hidden="true">
+                    <span class="railBrushDot" id="railBrushDot"></span>
+                    <output class="railMiniVal" id="editorRailSizeVal">20</output>
+                  </span>
+                  <span class="railLabel">Tamaño</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorOpacityTrigger"
+                  class="railBtn railFlyoutTrigger"
+                  popovertarget="editorOpacityPopover"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                  aria-label="Opacidad de la máscara"
+                  title="Opacidad de la máscara"
+                >
+                  <span class="railBadgeIcon" aria-hidden="true">
+                    <svg class="svgIconSm">
+                      <use href="img/icons.svg#opacityIcon"></use>
+                    </svg>
+                    <output class="railMiniVal" id="editorRailOpacityVal"
+                      >70%</output
+                    >
+                  </span>
+                  <span class="railLabel">Opacidad</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorTintTrigger"
+                  class="railBtn railFlyoutTrigger"
+                  popovertarget="editorTintPopover"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                  aria-label="Color visual de la máscara"
+                  title="Color visual de la máscara"
+                >
+                  <span class="railBadgeIcon" aria-hidden="true">
+                    <span
+                      class="railTintDot tintSwatchMagenta"
+                      id="railTintDot"
+                    ></span>
+                  </span>
+                  <span class="railLabel">Tinte</span>
+                </button>
+              </div>
+
+              <span
+                class="railSeparator"
+                role="separator"
+                aria-orientation="horizontal"
+              ></span>
+
+              <div class="railGroup" role="group" aria-label="Utilidades">
+                <button
+                  type="button"
+                  id="editorAutoMask"
+                  class="railBtn editorToggleBtn railFlyoutTrigger"
+                  aria-pressed="false"
+                  aria-disabled="true"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                  aria-label="Auto-detectar máscara"
+                  title="Detectar texto por diferencia con Imagen Limpia"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#wandIcon"></use>
+                  </svg>
+                  <span class="railLabel">Auto-detectar</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorToggleClean"
+                  class="railBtn editorToggleBtn"
+                  aria-pressed="false"
+                  aria-disabled="true"
+                  aria-label="Ver imagen limpia debajo"
+                  title="Ver imagen limpia debajo para comprobar cobertura"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#eyeIcon"></use>
+                  </svg>
+                  <span class="railLabel">Ver Limpia</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorResetZoom"
+                  class="railBtn"
+                  aria-label="Restablecer zoom y centrar"
+                  title="Restablecer zoom y centrar"
+                >
+                  <span class="railBadgeIcon" aria-hidden="true">
+                    <svg class="svgIconSm">
+                      <use href="img/icons.svg#resetIcon"></use>
+                    </svg>
+                    <output class="railMiniVal" id="editorZoomVal">100%</output>
+                  </span>
+                  <span class="railLabel">Ajustar Zoom</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorDownloadMask"
+                  class="railBtn"
+                  aria-label="Descargar máscara PNG"
+                  title="Descargar máscara PNG"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#downloadIcon"></use>
+                  </svg>
+                  <span class="railLabel">Descargar PNG</span>
+                </button>
+                <button
+                  type="button"
+                  id="editorClear"
+                  class="railBtn railBtnDanger"
+                  aria-label="Limpiar toda la máscara"
+                  title="Limpiar toda la máscara"
+                >
+                  <svg class="svgIconSm" aria-hidden="true">
+                    <use href="img/icons.svg#trashIcon"></use>
+                  </svg>
+                  <span class="railLabel">Limpiar</span>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="editorExpandRight"
+              class="railBtn railExpandBtn"
+              aria-expanded="false"
+              aria-controls="editorRailRight"
+              aria-label="Expandir etiquetas de opciones"
+              title="Mostrar u ocultar nombres"
+            >
+              <svg class="svgIconSm railExpandIcon" aria-hidden="true">
+                <use href="img/icons.svg#chevronLeftIcon"></use>
+              </svg>
+              <span class="railLabel">Contraer</span>
+            </button>
+          </aside>
         </div>
-        <div class="modalFooter">
-          <button type="button" id="editorCancel" class="btn btnSecondary">
-            Cancelar
-          </button>
-          <button type="button" id="editorSave" class="btn btnSuccess">
-            Guardar Máscara
-          </button>
+
+        <!-- Flyout: Tamaño de Pincel -->
+        <div
+          id="editorSizePopover"
+          class="editorFlyout"
+          popover="auto"
+          data-anchor-id="editorSizeTrigger"
+          data-anchor-side="left"
+          role="dialog"
+          aria-label="Ajustar tamaño del pincel"
+        >
+          <div class="flyoutHeader">
+            <span class="flyoutTitle">Tamaño del Pincel</span>
+            <span class="sliderReadout">
+              <output id="editorValBrushSize" for="editorBrushSize">20</output
+              ><span class="unit">px</span>
+            </span>
+          </div>
+          <div class="flyoutSliderRow">
+            <input
+              type="range"
+              id="editorBrushSize"
+              name="editorBrushSize"
+              min="2"
+              max="300"
+              value="20"
+              aria-label="Tamaño del pincel en píxeles"
+              aria-valuetext="20 px"
+            />
+            <div class="brushPreviewContainer" aria-hidden="true">
+              <div class="brushPreviewCircle" id="brushPreview"></div>
+            </div>
+          </div>
+          <div class="flyoutPresets" role="group" aria-label="Tamaños rápidos">
+            <button
+              type="button"
+              class="btn btnSecondary btnXs brushPresetBtn"
+              data-brush-preset="15"
+            >
+              15
+            </button>
+            <button
+              type="button"
+              class="btn btnSecondary btnXs brushPresetBtn"
+              data-brush-preset="40"
+            >
+              40
+            </button>
+            <button
+              type="button"
+              class="btn btnSecondary btnXs brushPresetBtn"
+              data-brush-preset="90"
+            >
+              90
+            </button>
+            <button
+              type="button"
+              class="btn btnSecondary btnXs brushPresetBtn"
+              data-brush-preset="180"
+            >
+              180
+            </button>
+          </div>
+        </div>
+
+        <!-- Flyout: Opacidad -->
+        <div
+          id="editorOpacityPopover"
+          class="editorFlyout"
+          popover="auto"
+          data-anchor-id="editorOpacityTrigger"
+          data-anchor-side="left"
+          role="dialog"
+          aria-label="Ajustar opacidad de la máscara"
+        >
+          <div class="flyoutHeader">
+            <span class="flyoutTitle">Opacidad de Máscara</span>
+            <output id="editorValOpacity" class="sliderValue" for="editorOpacity"
+              >70%</output
+            >
+          </div>
+          <div class="flyoutSliderRow">
+            <input
+              type="range"
+              id="editorOpacity"
+              name="editorOpacity"
+              min="0.1"
+              max="1.0"
+              step="0.05"
+              value="0.7"
+              aria-label="Opacidad de la máscara"
+              aria-valuetext="70%"
+            />
+          </div>
+        </div>
+
+        <!-- Flyout: Tinte visual -->
+        <div
+          id="editorTintPopover"
+          class="editorFlyout"
+          popover="auto"
+          data-anchor-id="editorTintTrigger"
+          data-anchor-side="left"
+          role="dialog"
+          aria-label="Color de visualización de la máscara"
+        >
+          <div class="flyoutHeader">
+            <span class="flyoutTitle">Tinte Visual</span>
+          </div>
+          <div
+            class="tintSwatchGrid"
+            id="editorTintGroup"
+            role="group"
+            aria-label="Seleccionar color de máscara"
+          >
+            <button
+              type="button"
+              class="tintOptionBtn"
+              data-mask-tint="magenta"
+              aria-pressed="true"
+            >
+              <span class="tintSwatchDot tintSwatchMagenta" aria-hidden="true"></span>
+              <span>Magenta</span>
+            </button>
+            <button
+              type="button"
+              class="tintOptionBtn"
+              data-mask-tint="cyan"
+              aria-pressed="false"
+            >
+              <span class="tintSwatchDot tintSwatchCyan" aria-hidden="true"></span>
+              <span>Cian</span>
+            </button>
+            <button
+              type="button"
+              class="tintOptionBtn"
+              data-mask-tint="green"
+              aria-pressed="false"
+            >
+              <span class="tintSwatchDot tintSwatchGreen" aria-hidden="true"></span>
+              <span>Verde</span>
+            </button>
+            <button
+              type="button"
+              class="tintOptionBtn"
+              data-mask-tint="white"
+              aria-pressed="false"
+            >
+              <span class="tintSwatchDot tintSwatchWhite" aria-hidden="true"></span>
+              <span>Blanco</span>
+            </button>
+          </div>
+          <p class="flyoutNote">
+            Solo afecta la vista del editor; al guardar se exporta siempre en blanco sólido.
+          </p>
+        </div>
+
+        <!-- Flyout: Auto-Máscara por Diferencia (Histéresis) -->
+        <div
+          id="editorAutoMaskPopover"
+          class="editorFlyout editorFlyoutWide"
+          popover="auto"
+          data-anchor-id="editorAutoMask"
+          data-anchor-side="left"
+          role="dialog"
+          aria-label="Ajustes de Auto-Máscara"
+        >
+          <div class="flyoutHeader">
+            <span class="flyoutTitle">Auto-Máscara por Diferencia</span>
+          </div>
+          <div class="flyoutControl">
+            <div class="flyoutControlTop">
+              <label for="autoMaskThreshold">Umbral de Texto (ΔE):</label>
+              <output
+                id="valAutoMaskThreshold"
+                class="sliderValue"
+                for="autoMaskThreshold"
+                >22</output
+              >
+            </div>
+            <input
+              type="range"
+              id="autoMaskThreshold"
+              min="6"
+              max="50"
+              step="1"
+              value="22"
+              aria-valuetext="22"
+            />
+          </div>
+          <div class="flyoutControl">
+            <div class="flyoutControlTop">
+              <label for="autoMaskGlow">Captura de Glow y Trazos:</label>
+              <output
+                id="valAutoMaskGlow"
+                class="sliderValue"
+                for="autoMaskGlow"
+                >70%</output
+              >
+            </div>
+            <input
+              type="range"
+              id="autoMaskGlow"
+              min="0"
+              max="100"
+              step="5"
+              value="70"
+              aria-valuetext="70%"
+            />
+          </div>
+          <div class="flyoutControl">
+            <div class="flyoutControlTop">
+              <label for="autoMaskExpand">Expansión (px):</label>
+              <output
+                id="valAutoMaskExpand"
+                class="sliderValue"
+                for="autoMaskExpand"
+                >12</output
+              >
+            </div>
+            <input
+              type="range"
+              id="autoMaskExpand"
+              min="0"
+              max="60"
+              step="2"
+              value="12"
+              aria-valuetext="12 px"
+            />
+          </div>
+          <label class="checkboxContainer autoMaskCheck" for="autoMaskReplace">
+            <input
+              type="checkbox"
+              id="autoMaskReplace"
+              class="checkboxInput"
+              checked
+            />
+            <span>Reemplazar máscara actual</span>
+          </label>
+          <div class="flyoutActions">
+            <button
+              type="button"
+              id="btnCancelAutoMask"
+              class="btn btnSecondary btnSm"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              id="btnApplyAutoMask"
+              class="btn btnPrimary btnSm"
+            >
+              Aplicar
+            </button>
+          </div>
+        </div>
+
+        <!-- Flyout: Atajos de Teclado -->
+        <div
+          id="editorShortcutsPopover"
+          class="editorFlyout"
+          popover="auto"
+          data-anchor-id="editorShortcutsBtn"
+          data-anchor-side="bottom"
+          role="dialog"
+          aria-label="Atajos de teclado del editor"
+        >
+          <div class="flyoutHeader">
+            <span class="flyoutTitle">Atajos y Controles</span>
+          </div>
+          <ul class="shortcutsList">
+            <li><kbd>B</kbd> / <kbd>R</kbd> / <kbd>E</kbd> <span>Pincel, Rectángulo, Borrador</span></li>
+            <li><kbd>[</kbd> / <kbd>]</kbd> <span>Reducir o aumentar pincel</span></li>
+            <li><kbd>Espacio</kbd> / <kbd>Clic der.</kbd> <span>Mover lienzo</span></li>
+            <li><kbd>Rueda</kbd> <span>Hacer zoom hacia el cursor</span></li>
+            <li><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> <span>Deshacer / Rehacer</span></li>
+          </ul>
         </div>
       </div>
     </dialog>
@@ -1088,10 +1770,10 @@
     <script defer src="js/waifu2x-engine.js?v=2.1"></script>
 
     <!-- Módulos de la aplicación -->
-    <script defer src="js/shared.js?v=3.2"></script>
-    <script defer src="js/guide.js?v=3.2"></script>
-    <script defer src="js/cleaner.js?v=3.2"></script>
-    <script defer src="js/upscaler.js?v=3.2"></script>
+    <script defer src="js/shared.js?v=4.0"></script>
+    <script defer src="js/guide.js?v=4.0"></script>
+    <script defer src="js/cleaner.js?v=4.1"></script>
+    <script defer src="js/upscaler.js?v=4.0"></script>
 
     <!-- OpenCV.js (URL mutable 4.x sin CORS: omitir integrity y crossorigin) -->
     <script
