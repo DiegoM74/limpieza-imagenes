@@ -26,8 +26,25 @@ window.AppShared = (function () {
   };
 
   const modeHandlers = {};
-  const dialogTimers = new WeakMap();
   let processHandler = null;
+  let supportsDisplayTransition;
+
+  function initOpenCvLoader() {
+    const opencvScript = document.getElementById("opencvScript");
+    if (opencvScript) {
+      opencvScript.addEventListener("load", () => {
+        if (!openCvLoaded) markOpenCvReady();
+      });
+      opencvScript.addEventListener("error", handleOpenCvError);
+    }
+    if (typeof cv !== "undefined" && cv.Mat && !openCvLoaded) {
+      markOpenCvReady();
+    }
+  }
+
+  function handleOpenCvError() {
+    alert("Error al cargar OpenCV.js. Por favor, recarga la página.");
+  }
 
   function init() {
     setupModeSwitcher();
@@ -43,7 +60,6 @@ window.AppShared = (function () {
       });
     }
 
-    // Si OpenCV terminó antes de DOMContentLoaded
     if (typeof cv !== "undefined" && cv.Mat && !openCvLoaded) {
       markOpenCvReady();
     }
@@ -52,6 +68,7 @@ window.AppShared = (function () {
   }
 
   function setupModeSwitcher() {
+    const switcher = document.getElementById("modeSwitcher");
     const modeButtons = document.querySelectorAll(".modeBtn[data-mode]");
     modeButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -59,6 +76,36 @@ window.AppShared = (function () {
         if (nextMode) setMode(nextMode);
       });
     });
+
+    if (switcher) {
+      switcher.addEventListener("keydown", (e) => {
+        const tabs = Array.from(
+          switcher.querySelectorAll('.modeBtn[role="tab"]'),
+        );
+        const currentIndex = tabs.indexOf(document.activeElement);
+        if (currentIndex === -1 || tabs.length === 0) return;
+
+        let nextIndex = null;
+        if (e.key === "ArrowRight") {
+          nextIndex = (currentIndex + 1) % tabs.length;
+        } else if (e.key === "ArrowLeft") {
+          nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+        } else if (e.key === "Home") {
+          nextIndex = 0;
+        } else if (e.key === "End") {
+          nextIndex = tabs.length - 1;
+        }
+
+        if (nextIndex === null) return;
+        e.preventDefault();
+        const nextTab = tabs[nextIndex];
+        const nextMode = nextTab.getAttribute("data-mode");
+        if (nextMode && !isBusy) {
+          setMode(nextMode);
+          nextTab.focus();
+        }
+      });
+    }
   }
 
   function setupWaifu2xStatePersistence() {
@@ -107,7 +154,14 @@ window.AppShared = (function () {
       const isSelected = btn.getAttribute("data-mode") === mode;
       btn.classList.toggle("active", isSelected);
       btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+      btn.setAttribute("tabindex", isSelected ? "0" : "-1");
+      btn.toggleAttribute("focusgroupstart", isSelected);
     });
+
+    document.title =
+      mode === "cleaner"
+        ? "Limpieza de Portadas | Suite de Ilustraciones Web"
+        : "Escalado por Lotes | Suite de Ilustraciones Web";
 
     // 2. Alternar visibilidad de bloques específicos por herramienta
     document.querySelectorAll("[data-tool]").forEach((el) => {
@@ -122,8 +176,8 @@ window.AppShared = (function () {
     const consoleBox = document.getElementById("consoleOutput");
     if (consoleBox) {
       const modeLog = logsByMode[mode] || "";
-      consoleBox.innerText = modeLog;
-      consoleBox.style.display = modeLog ? "block" : "none";
+      consoleBox.textContent = modeLog;
+      consoleBox.hidden = !modeLog;
       if (modeLog) {
         consoleBox.scrollTop = consoleBox.scrollHeight;
       }
@@ -132,7 +186,7 @@ window.AppShared = (function () {
     // 5. Texto y estado del botón principal de proceso
     const btnProcess = document.getElementById("btnProcess");
     if (btnProcess) {
-      btnProcess.innerText =
+      btnProcess.textContent =
         mode === "cleaner" ? "Procesar Imagen" : "Procesar Imágenes";
     }
 
@@ -167,7 +221,7 @@ window.AppShared = (function () {
       const backendName = await Waifu2xEngine.detectBackend();
       const badge = document.getElementById("waifu2xBackendBadge");
       if (badge) {
-        badge.innerText = backendName;
+        badge.textContent = backendName;
         badge.className = backendName.includes("WebGPU")
           ? "badge badgeRecommended"
           : "badge badgeInfo";
@@ -196,8 +250,8 @@ window.AppShared = (function () {
     if (targetMode === activeMode) {
       const consoleBox = document.getElementById("consoleOutput");
       if (consoleBox) {
-        consoleBox.style.display = "block";
-        consoleBox.innerText = logsByMode[targetMode];
+        consoleBox.hidden = false;
+        consoleBox.textContent = logsByMode[targetMode];
         consoleBox.scrollTop = consoleBox.scrollHeight;
       }
     }
@@ -208,14 +262,18 @@ window.AppShared = (function () {
     if (targetMode === activeMode) {
       const consoleBox = document.getElementById("consoleOutput");
       if (consoleBox) {
-        consoleBox.innerText = "";
-        consoleBox.style.display = "none";
+        consoleBox.textContent = "";
+        consoleBox.hidden = true;
       }
     }
   }
 
-  function yieldToUI(ms = 20) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+  async function yieldToUI(ms = 0) {
+    if (ms <= 0 && "scheduler" in window && "yield" in window.scheduler) {
+      await window.scheduler.yield();
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   function formatBytes(bytes, decimals = 2) {
@@ -240,17 +298,47 @@ window.AppShared = (function () {
   }
 
   // ────────────────────────────────────────────────────────────────────────────
-  // GESTIÓN DE DIÁLOGOS NATIVOS (<dialog>) CON TRANSICIONES INTERRUMPIBLES
+  // GESTIÓN DE DIÁLOGOS NATIVOS (<dialog>) CON TRANSICIONES TOP-LAYER
   // ────────────────────────────────────────────────────────────────────────────
+
+  function canTransitionDisplay() {
+    if (supportsDisplayTransition !== undefined) {
+      return supportsDisplayTransition;
+    }
+    if (
+      !window.CSS?.supports?.("transition-behavior", "allow-discrete") ||
+      !document.body
+    ) {
+      return false;
+    }
+    const probe = document.createElement("div");
+    probe.style.cssText =
+      "transition: display 1s allow-discrete !important; display: block;";
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = "none";
+    supportsDisplayTransition = getComputedStyle(probe).display === "block";
+    probe.remove();
+    return supportsDisplayTransition;
+  }
+
+  function supportsTopLayerExit() {
+    return window.CSS?.supports?.("overlay", "auto") && canTransitionDisplay();
+  }
+
+  function isPointerOutsideDialog(e, dialog) {
+    const rect = dialog.getBoundingClientRect();
+    return (
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom
+    );
+  }
 
   function openDialog(dialog) {
     if (!dialog) return;
-    const pendingTimer = dialogTimers.get(dialog);
-    if (pendingTimer) {
-      clearTimeout(pendingTimer);
-      dialogTimers.delete(dialog);
-    }
-    dialog.classList.remove("isClosing");
+    dialog.removeAttribute("data-closing");
     if (typeof dialog.showModal === "function") {
       if (!dialog.open) {
         dialog.showModal();
@@ -260,7 +348,7 @@ window.AppShared = (function () {
     }
   }
 
-  function closeDialog(dialog, onClosed = null) {
+  async function closeDialog(dialog, onClosed = null) {
     if (!dialog) {
       if (typeof onClosed === "function") onClosed();
       return;
@@ -270,60 +358,50 @@ window.AppShared = (function () {
       typeof dialog.open === "boolean"
         ? dialog.open
         : dialog.hasAttribute("open");
-    if (!isOpen || dialog.classList.contains("isClosing")) return;
+    if (!isOpen || dialog.hasAttribute("data-closing")) return;
 
-    const finish = () => {
-      const timer = dialogTimers.get(dialog);
-      if (timer) {
-        clearTimeout(timer);
-        dialogTimers.delete(dialog);
+    if (!supportsTopLayerExit()) {
+      dialog.setAttribute("data-closing", "");
+      const animations = dialog.getAnimations({ subtree: true });
+      if (animations.length > 0) {
+        await Promise.race([
+          Promise.allSettled(animations.map((a) => a.finished)),
+          new Promise((r) => setTimeout(r, 400)),
+        ]);
       }
-      dialog.removeEventListener("transitionend", handleTransitionEnd);
-      if (!dialog.classList.contains("isClosing")) return;
-      dialog.classList.remove("isClosing");
-      if (typeof dialog.close === "function") {
-        if (dialog.open) dialog.close();
-      } else {
-        dialog.removeAttribute("open");
-      }
-      if (typeof onClosed === "function") onClosed();
-    };
+      if (!dialog.hasAttribute("data-closing")) return;
+      dialog.removeAttribute("data-closing");
+    }
 
-    const handleTransitionEnd = (e) => {
-      if (e.target !== dialog) return;
-      if (e.propertyName === "opacity" || e.propertyName === "transform") {
-        finish();
-      }
-    };
-
-    dialog.classList.add("isClosing");
-    dialog.addEventListener("transitionend", handleTransitionEnd);
-    const fallbackMs = window.matchMedia("(prefers-reduced-motion: reduce)")
-      .matches
-      ? 180
-      : 240;
-    const timer = setTimeout(finish, fallbackMs);
-    dialogTimers.set(dialog, timer);
+    if (typeof dialog.close === "function") {
+      if (dialog.open) dialog.close();
+    } else {
+      dialog.removeAttribute("open");
+    }
+    if (typeof onClosed === "function") onClosed();
   }
 
   function bindDialogDismiss(dialog, onDismiss) {
     if (!dialog || typeof onDismiss !== "function") return;
-    let startedOnBackdrop = false;
 
-    dialog.addEventListener("pointerdown", (e) => {
-      startedOnBackdrop = e.target === dialog;
-    });
-
-    dialog.addEventListener("click", (e) => {
-      if (e.target === dialog && startedOnBackdrop) {
-        onDismiss();
-      }
-      startedOnBackdrop = false;
-    });
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      let pressedOutside = false;
+      dialog.addEventListener("pointerdown", (e) => {
+        pressedOutside = isPointerOutsideDialog(e, dialog);
+      });
+      dialog.addEventListener("pointerup", (e) => {
+        if (pressedOutside && isPointerOutsideDialog(e, dialog)) {
+          onDismiss();
+        }
+        pressedOutside = false;
+      });
+    }
 
     dialog.addEventListener("cancel", (e) => {
-      e.preventDefault();
-      onDismiss();
+      if (!supportsTopLayerExit()) {
+        e.preventDefault();
+        onDismiss();
+      }
     });
   }
 
@@ -339,45 +417,61 @@ window.AppShared = (function () {
         return;
       }
 
-      text.innerText = message;
-      btnAccept.innerText = acceptText;
+      text.textContent = message;
+      btnAccept.textContent = acceptText;
 
       let settled = false;
-      let startedOnBackdrop = false;
+      let pressedOutside = false;
+      const needsOutsideFallback = !("closedBy" in HTMLDialogElement.prototype);
 
-      const settle = (result) => {
-        if (settled) return;
-        settled = true;
+      const cleanup = () => {
         btnCancel.removeEventListener("click", handleCancel);
         btnAccept.removeEventListener("click", handleAccept);
         modal.removeEventListener("cancel", handleNativeCancel);
-        modal.removeEventListener("pointerdown", handlePointerDown);
-        modal.removeEventListener("click", handleBackdropClick);
-        closeDialog(modal);
+        modal.removeEventListener("close", handleNativeClose);
+        if (needsOutsideFallback) {
+          modal.removeEventListener("pointerdown", handlePointerDown);
+          modal.removeEventListener("pointerup", handlePointerUp);
+        }
+      };
+
+      const settle = (result, shouldClose = true) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (shouldClose) {
+          closeDialog(modal);
+        }
         resolve(result);
       };
 
-      const handleCancel = () => settle(false);
-      const handleAccept = () => settle(true);
+      const handleCancel = () => settle(false, true);
+      const handleAccept = () => settle(true, true);
+      const handleNativeClose = () => settle(false, false);
       const handleNativeCancel = (e) => {
-        e.preventDefault();
-        settle(false);
+        if (!supportsTopLayerExit()) {
+          e.preventDefault();
+          settle(false, true);
+        }
       };
       const handlePointerDown = (e) => {
-        startedOnBackdrop = e.target === modal;
+        pressedOutside = isPointerOutsideDialog(e, modal);
       };
-      const handleBackdropClick = (e) => {
-        if (e.target === modal && startedOnBackdrop) {
-          settle(false);
+      const handlePointerUp = (e) => {
+        if (pressedOutside && isPointerOutsideDialog(e, modal)) {
+          settle(false, true);
         }
-        startedOnBackdrop = false;
+        pressedOutside = false;
       };
 
       btnCancel.addEventListener("click", handleCancel);
       btnAccept.addEventListener("click", handleAccept);
       modal.addEventListener("cancel", handleNativeCancel);
-      modal.addEventListener("pointerdown", handlePointerDown);
-      modal.addEventListener("click", handleBackdropClick);
+      modal.addEventListener("close", handleNativeClose);
+      if (needsOutsideFallback) {
+        modal.addEventListener("pointerdown", handlePointerDown);
+        modal.addEventListener("pointerup", handlePointerUp);
+      }
 
       openDialog(modal);
     });
@@ -414,8 +508,10 @@ window.AppShared = (function () {
 
     function updateSliderPosition() {
       if (!handleEl || !viewerEl || !imgAfterEl || !imgW) return;
+      const roundedPercent = Math.round(sliderPercent);
       handleEl.style.left = `${sliderPercent}%`;
-      handleEl.setAttribute("aria-valuenow", String(Math.round(sliderPercent)));
+      handleEl.setAttribute("aria-valuenow", String(roundedPercent));
+      handleEl.setAttribute("aria-valuetext", `${roundedPercent}%`);
 
       const viewerW = viewerEl.clientWidth;
       if (!viewerW) return;
@@ -562,6 +658,28 @@ window.AppShared = (function () {
       viewerEl.addEventListener("pointermove", onPointerMove);
       viewerEl.addEventListener("pointerup", onPointerEnd);
       viewerEl.addEventListener("pointercancel", onPointerEnd);
+
+      handleEl.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? 10 : 2;
+        let nextPercent = null;
+        if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+          nextPercent = sliderPercent - step;
+        } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+          nextPercent = sliderPercent + step;
+        } else if (e.key === "PageDown") {
+          nextPercent = sliderPercent - 10;
+        } else if (e.key === "PageUp") {
+          nextPercent = sliderPercent + 10;
+        } else if (e.key === "Home") {
+          nextPercent = 0;
+        } else if (e.key === "End") {
+          nextPercent = 100;
+        }
+        if (nextPercent === null) return;
+        e.preventDefault();
+        sliderPercent = Math.max(0, Math.min(100, nextPercent));
+        updateSliderPosition();
+      });
     }
 
     return {
@@ -570,6 +688,7 @@ window.AppShared = (function () {
     };
   }
 
+  initOpenCvLoader();
   window.addEventListener("DOMContentLoaded", init);
 
   return {
@@ -593,7 +712,7 @@ window.AppShared = (function () {
   };
 })();
 
-// Callbacks globales requeridos por el script asíncrono de OpenCV.js
+// Callbacks globales conservados por compatibilidad con el script de OpenCV.js
 window.onOpenCvReady = function () {
   window.AppShared.markOpenCvReady();
 };

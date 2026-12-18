@@ -136,6 +136,7 @@ window.Waifu2xEngine = (function () {
       console.error("[Waifu2xEngine] Error al cargar modelo ONNX:", lastError);
       throw new Error(
         `No se encontró el modelo ONNX real de Waifu2x. Por favor ejecuta 'python download_models.py' en la terminal.`,
+        { cause: lastError },
       );
     }
 
@@ -147,6 +148,9 @@ window.Waifu2xEngine = (function () {
    * Pausa asíncrona fluida para liberar el hilo de animación del navegador (UI).
    */
   function yieldToUI() {
+    if ("scheduler" in window && "yield" in window.scheduler) {
+      return window.scheduler.yield();
+    }
     return new Promise((resolve) => {
       if (typeof requestAnimationFrame !== "undefined") {
         requestAnimationFrame(() => setTimeout(resolve, 0));

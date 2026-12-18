@@ -317,11 +317,11 @@ window.AppGuide = (function () {
   }
 
   function renderCard(card) {
-    const cardEl = createEl("div", "guideCard");
+    const cardEl = createEl("article", "guideCard");
     cardEl.id = card.id;
 
     const headerEl = createEl("div", "guideCardHeader");
-    headerEl.appendChild(createEl("h3", "", card.header));
+    headerEl.appendChild(createEl("h4", "", card.header));
     if (card.badge) {
       headerEl.appendChild(
         createEl("span", "badge badgeRecommended", card.badge),
@@ -343,7 +343,7 @@ window.AppGuide = (function () {
         subEl.id = sub.id;
 
         const subTitle = createEl("div", "guideSubcardTitle");
-        subTitle.appendChild(createEl("strong", "", sub.title));
+        subTitle.appendChild(createEl("h5", "", sub.title));
         if (sub.badge) {
           subTitle.appendChild(
             createEl("span", "badge badgeRecommended", sub.badge),
@@ -370,7 +370,7 @@ window.AppGuide = (function () {
 
   function renderGuide() {
     if (!containerEl) return;
-    containerEl.innerHTML = "";
+    containerEl.replaceChildren();
 
     const activeMode = window.AppShared.getActiveMode();
 
@@ -387,7 +387,7 @@ window.AppGuide = (function () {
       );
       if (visibleCards.length === 0) return;
 
-      const catEl = createEl("div", "guideCategory");
+      const catEl = createEl("section", "guideCategory");
       catEl.appendChild(createEl("h3", "guideCategoryTitle", cat.title));
       visibleCards.forEach((card) => {
         catEl.appendChild(renderCard(card));
@@ -408,7 +408,9 @@ window.AppGuide = (function () {
       .querySelectorAll(".guideFilterBtn[data-guide-filter]")
       .forEach((btn) => {
         const val = btn.getAttribute("data-guide-filter");
-        btn.classList.toggle("active", val === currentFilter);
+        const isActive = val === currentFilter;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-pressed", isActive ? "true" : "false");
       });
   }
 

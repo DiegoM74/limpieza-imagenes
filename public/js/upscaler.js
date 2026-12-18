@@ -37,11 +37,11 @@ window.UpscalerTool = (function () {
         S.setProcessHandler(processBatch);
 
         const secResult = document.getElementById("sectionResult");
-        if (secResult) secResult.style.display = "block";
+        if (secResult) secResult.hidden = false;
 
         const summaryBox = document.getElementById("summaryOutput");
         if (summaryBox) {
-          summaryBox.style.display = hasSummary ? "block" : "none";
+          summaryBox.hidden = !hasSummary;
         }
 
         syncButtonsState();
@@ -70,7 +70,13 @@ window.UpscalerTool = (function () {
     if (!dz || !input) return;
 
     dz.addEventListener("click", (e) => {
-      if (e.target.closest("button")) return;
+      if (
+        e.target.closest("label") ||
+        e.target.closest("input") ||
+        e.target.closest("button")
+      ) {
+        return;
+      }
       input.click();
     });
 
@@ -112,7 +118,7 @@ window.UpscalerTool = (function () {
     processedResults = [];
     hasSummary = false;
     const summaryBox = document.getElementById("summaryOutput");
-    if (summaryBox) summaryBox.style.display = "none";
+    if (summaryBox) summaryBox.hidden = true;
     renderFilesList();
   }
 
@@ -136,7 +142,7 @@ window.UpscalerTool = (function () {
     hasSummary = false;
 
     const summaryBox = document.getElementById("summaryOutput");
-    if (summaryBox) summaryBox.style.display = "none";
+    if (summaryBox) summaryBox.hidden = true;
 
     renderFilesList();
     syncButtonsState();
@@ -147,19 +153,17 @@ window.UpscalerTool = (function () {
     const resultsContainer = document.getElementById("resultsList");
     if (!resultsContainer) return;
 
-    resultsContainer.innerHTML = "";
-
     if (filesList.length === 0) {
       const empty = document.createElement("p");
       empty.className = "emptyResults";
       empty.textContent = "No hay imágenes cargadas.";
-      resultsContainer.appendChild(empty);
+      resultsContainer.replaceChildren(empty);
       syncButtonsState();
       return;
     }
 
-    filesList.forEach((item, idx) => {
-      const row = document.createElement("div");
+    const items = filesList.map((item, idx) => {
+      const row = document.createElement("article");
       row.className = "resultItem";
       row.id = `itemRow${item.id}`;
 
@@ -167,6 +171,10 @@ window.UpscalerTool = (function () {
       thumb.className = "resultThumb";
       thumb.src = item.previewUrl;
       thumb.alt = item.name;
+      thumb.width = 72;
+      thumb.height = 72;
+      thumb.loading = "lazy";
+      thumb.decoding = "async";
 
       const info = document.createElement("div");
       info.className = "resultInfo";
@@ -191,15 +199,17 @@ window.UpscalerTool = (function () {
       btnRemove.type = "button";
       btnRemove.className = "btn btnDangerSoft btnSm";
       btnRemove.textContent = "Eliminar";
+      btnRemove.setAttribute("aria-label", `Eliminar ${item.name}`);
       btnRemove.addEventListener("click", () => removeOriginalFile(idx));
       actionsEl.appendChild(btnRemove);
 
       row.appendChild(thumb);
       row.appendChild(info);
       row.appendChild(actionsEl);
-      resultsContainer.appendChild(row);
+      return row;
     });
 
+    resultsContainer.replaceChildren(...items);
     syncButtonsState();
   }
 
@@ -228,7 +238,7 @@ window.UpscalerTool = (function () {
     if (filesList.length === 0) {
       hasSummary = false;
       const summaryBox = document.getElementById("summaryOutput");
-      if (summaryBox) summaryBox.style.display = "none";
+      if (summaryBox) summaryBox.hidden = true;
       renderFilesList();
       return;
     }
@@ -236,7 +246,7 @@ window.UpscalerTool = (function () {
     if (processedResults.length === 0) {
       hasSummary = false;
       const summaryBox = document.getElementById("summaryOutput");
-      if (summaryBox) summaryBox.style.display = "none";
+      if (summaryBox) summaryBox.hidden = true;
     }
 
     syncButtonsState();
@@ -303,7 +313,7 @@ window.UpscalerTool = (function () {
     processedResults = [];
     hasSummary = false;
     const summaryBox = document.getElementById("summaryOutput");
-    if (summaryBox) summaryBox.style.display = "none";
+    if (summaryBox) summaryBox.hidden = true;
 
     let totalOriginalSize = 0;
     let totalFinalSize = 0;
@@ -314,8 +324,12 @@ window.UpscalerTool = (function () {
         const metaDiv = document.getElementById(`meta${item.id}`);
         const actionsDiv = document.getElementById(`actions${item.id}`);
 
-        if (metaDiv) metaDiv.innerHTML = "<strong>Procesando...</strong>";
-        if (actionsDiv) actionsDiv.innerHTML = "";
+        if (metaDiv) {
+          const processingStrong = document.createElement("strong");
+          processingStrong.textContent = "Procesando...";
+          metaDiv.replaceChildren(processingStrong);
+        }
+        if (actionsDiv) actionsDiv.replaceChildren();
 
         S.log(
           `\n[${i + 1}/${filesList.length}] Procesando: ${item.name}`,
@@ -529,22 +543,17 @@ window.UpscalerTool = (function () {
           if (imgThumb) imgThumb.src = finalDataUrl;
 
           if (metaDiv) {
-            metaDiv.innerHTML = "";
-            metaDiv.appendChild(document.createTextNode("Original: "));
             const origResStrong = document.createElement("strong");
             origResStrong.textContent = resData.originalRes;
-            metaDiv.appendChild(origResStrong);
-            metaDiv.appendChild(
-              document.createTextNode(
-                ` (${S.formatBytes(resData.originalSize)})`,
-              ),
-            );
-            metaDiv.appendChild(document.createElement("br"));
-            metaDiv.appendChild(document.createTextNode("Final: "));
             const finalResStrong = document.createElement("strong");
             finalResStrong.textContent = resData.finalRes;
-            metaDiv.appendChild(finalResStrong);
-            metaDiv.appendChild(
+            metaDiv.replaceChildren(
+              document.createTextNode("Original: "),
+              origResStrong,
+              document.createTextNode(` (${S.formatBytes(resData.originalSize)})`),
+              document.createElement("br"),
+              document.createTextNode("Final: "),
+              finalResStrong,
               document.createTextNode(` (${S.formatBytes(resData.finalSize)})`),
             );
           }
@@ -554,6 +563,7 @@ window.UpscalerTool = (function () {
             btnCompare.type = "button";
             btnCompare.className = "btn btnSecondary btnSm";
             btnCompare.textContent = "Comparar";
+            btnCompare.setAttribute("aria-label", `Comparar ${item.name}`);
             btnCompare.addEventListener("click", () =>
               openCompareModal(resData),
             );
@@ -562,27 +572,27 @@ window.UpscalerTool = (function () {
             btnDelete.type = "button";
             btnDelete.className = "btn btnDangerSoft btnSm";
             btnDelete.textContent = "Eliminar";
+            btnDelete.setAttribute("aria-label", `Eliminar ${item.name}`);
             btnDelete.addEventListener("click", () => removeResult(item.id));
 
-            actionsDiv.appendChild(btnCompare);
-            actionsDiv.appendChild(btnDelete);
+            actionsDiv.replaceChildren(btnCompare, btnDelete);
           }
         } catch (e) {
           S.log(`Error procesando ${item.name}: ${e.message}`, "error", MODE);
           if (metaDiv) {
-            metaDiv.innerHTML = "";
             const errSpan = document.createElement("span");
             errSpan.className = "resultError";
             errSpan.textContent = "Error al procesar";
-            metaDiv.appendChild(errSpan);
+            metaDiv.replaceChildren(errSpan);
           }
           if (actionsDiv) {
             const btnDelete = document.createElement("button");
             btnDelete.type = "button";
             btnDelete.className = "btn btnDangerSoft btnSm";
             btnDelete.textContent = "Eliminar";
+            btnDelete.setAttribute("aria-label", `Eliminar ${item.name}`);
             btnDelete.addEventListener("click", () => removeResult(item.id));
-            actionsDiv.appendChild(btnDelete);
+            actionsDiv.replaceChildren(btnDelete);
           }
         }
       }
@@ -590,17 +600,54 @@ window.UpscalerTool = (function () {
       S.log("\nProcesamiento por lotes finalizado.", "success", MODE);
 
       if (summaryBox) {
-        summaryBox.innerHTML = `
-          <div class="summaryStats">
-            <div class="summaryStatItem">Procesadas: <strong class="summarySuccess">${processedResults.length}</strong> / ${filesList.length}</div>
-            <div class="summaryStatItem">Objetivo: <strong>${targetRes}px</strong></div>
-            <div class="summaryStatItem">Original: <strong>${S.formatBytes(totalOriginalSize)}</strong></div>
-            <div class="summaryStatItem">Final: <strong>${S.formatBytes(totalFinalSize)}</strong></div>
-          </div>
-        `;
+        const statsDiv = document.createElement("div");
+        statsDiv.className = "summaryStats";
+
+        const statEntries = [
+          {
+            prefix: "Procesadas: ",
+            strongText: String(processedResults.length),
+            strongClass: "summarySuccess",
+            suffix: ` / ${filesList.length}`,
+          },
+          {
+            prefix: "Objetivo: ",
+            strongText: `${targetRes}px`,
+            strongClass: "",
+            suffix: "",
+          },
+          {
+            prefix: "Original: ",
+            strongText: S.formatBytes(totalOriginalSize),
+            strongClass: "",
+            suffix: "",
+          },
+          {
+            prefix: "Final: ",
+            strongText: S.formatBytes(totalFinalSize),
+            strongClass: "",
+            suffix: "",
+          },
+        ];
+
+        for (const entry of statEntries) {
+          const itemDiv = document.createElement("div");
+          itemDiv.className = "summaryStatItem";
+          itemDiv.appendChild(document.createTextNode(entry.prefix));
+          const strong = document.createElement("strong");
+          if (entry.strongClass) strong.className = entry.strongClass;
+          strong.textContent = entry.strongText;
+          itemDiv.appendChild(strong);
+          if (entry.suffix) {
+            itemDiv.appendChild(document.createTextNode(entry.suffix));
+          }
+          statsDiv.appendChild(itemDiv);
+        }
+
+        summaryBox.replaceChildren(statsDiv);
         hasSummary = true;
         if (S.getActiveMode() === MODE) {
-          summaryBox.style.display = "block";
+          summaryBox.hidden = false;
         }
       }
     } finally {
@@ -680,12 +727,17 @@ window.UpscalerTool = (function () {
 
     if (btnClose) btnClose.addEventListener("click", close);
     S.bindDialogDismiss(modal, close);
+    if (modal) {
+      modal.addEventListener("close", () => {
+        activeModalRes = null;
+      });
+    }
 
     window.addEventListener("resize", () => {
       if (
         modal &&
         modal.open &&
-        !modal.classList.contains("isClosing") &&
+        !modal.hasAttribute("data-closing") &&
         activeModalRes &&
         modalViewer
       ) {
@@ -704,12 +756,12 @@ window.UpscalerTool = (function () {
     if (!modal || !res) return;
 
     activeModalRes = res;
-    if (title) title.innerText = `Comparando: ${res.name}`;
+    if (title) title.textContent = `Comparando: ${res.name}`;
     if (infoBefore) {
-      infoBefore.innerHTML = `${res.originalRes} &bull; ${S.formatBytes(res.originalSize)}`;
+      infoBefore.textContent = `${res.originalRes} \u2022 ${S.formatBytes(res.originalSize)}`;
     }
     if (infoAfter) {
-      infoAfter.innerHTML = `${res.finalRes} &bull; ${S.formatBytes(res.finalSize)}`;
+      infoAfter.textContent = `${res.finalRes} \u2022 ${S.formatBytes(res.finalSize)}`;
     }
 
     S.openDialog(modal);

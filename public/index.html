@@ -5,22 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0d0e12" />
-    <title>Suite de Restauración y Escalado de Ilustraciones</title>
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Limpieza de Portadas | Suite de Ilustraciones Web</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap"
       rel="stylesheet"
+      referrerpolicy="no-referrer"
     />
-    <link rel="stylesheet" href="css/style.css?v=3.1" />
+    <link rel="stylesheet" href="css/style.css?v=3.3" />
     <link rel="icon" href="img/favicon.ico" type="image/x-icon" />
   </head>
   <body>
     <!-- Pantalla de Carga de OpenCV.js -->
-    <div id="loadingOverlay" class="overlay" role="status" aria-live="polite">
+    <div id="loadingOverlay" class="overlay">
       <div class="loaderContent">
-        <div class="spinner" aria-hidden="true"></div>
-        <h2>Cargando OpenCV.js</h2>
+        <progress class="spinner" aria-label="Cargando OpenCV.js"></progress>
+        <p class="loaderTitle">Cargando OpenCV.js</p>
         <p>
           Por favor espera un momento mientras se inicializa el motor en
           WebAssembly...
@@ -28,52 +30,57 @@
       </div>
     </div>
 
+    <!-- Cabecera Principal (Landmark banner) -->
+    <header class="appHeader">
+      <h1>Suite de Ilustraciones Web</h1>
+      <p class="subtitle">
+        Restauración de portadas mediante alineación y máscaras, y
+        súper-resolución Waifu2x por lotes 100% en el navegador
+      </p>
+
+      <div
+        id="modeSwitcher"
+        class="modeSwitcher"
+        data-active-mode="cleaner"
+        role="tablist"
+        aria-label="Herramienta activa"
+        focusgroup="tablist nomemory"
+      >
+        <span class="modeIndicator" aria-hidden="true"></span>
+        <button
+          type="button"
+          id="tabCleaner"
+          class="modeBtn active"
+          data-mode="cleaner"
+          role="tab"
+          aria-selected="true"
+          tabindex="0"
+          focusgroupstart
+        >
+          <svg class="svgIconSm" aria-hidden="true">
+            <use href="img/icons.svg#maskIcon"></use>
+          </svg>
+          <span>Limpieza de Portadas</span>
+        </button>
+        <button
+          type="button"
+          id="tabUpscaler"
+          class="modeBtn"
+          data-mode="upscaler"
+          role="tab"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          <svg class="svgIconSm" aria-hidden="true">
+            <use href="img/icons.svg#upscaleIcon"></use>
+          </svg>
+          <span>Escalado por Lotes</span>
+        </button>
+      </div>
+    </header>
+
     <!-- Contenedor Principal -->
     <main class="mainContainer">
-      <header class="appHeader">
-        <h1>Suite de Ilustraciones Web</h1>
-        <p class="subtitle">
-          Restauración de portadas mediante alineación y máscaras, y
-          súper-resolución Waifu2x por lotes 100% en el navegador
-        </p>
-
-        <div
-          id="modeSwitcher"
-          class="modeSwitcher"
-          data-active-mode="cleaner"
-          role="tablist"
-          aria-label="Herramienta activa"
-        >
-          <span class="modeIndicator" aria-hidden="true"></span>
-          <button
-            type="button"
-            id="tabCleaner"
-            class="modeBtn active"
-            data-mode="cleaner"
-            role="tab"
-            aria-selected="true"
-          >
-            <svg class="svgIconSm" aria-hidden="true">
-              <use href="img/icons.svg#maskIcon"></use>
-            </svg>
-            <span>Limpieza de Portadas</span>
-          </button>
-          <button
-            type="button"
-            id="tabUpscaler"
-            class="modeBtn"
-            data-mode="upscaler"
-            role="tab"
-            aria-selected="false"
-          >
-            <svg class="svgIconSm" aria-hidden="true">
-              <use href="img/icons.svg#upscaleIcon"></use>
-            </svg>
-            <span>Escalado por Lotes</span>
-          </button>
-        </div>
-      </header>
-
       <!-- Sección 1: Carga de Imágenes -->
       <section class="sectionCard" id="sectionInput">
         <h2 class="sectionTitle">1. Cargar Imágenes</h2>
@@ -85,8 +92,10 @@
             <input
               type="file"
               id="inputCover"
+              name="coverFile"
               accept="image/*"
               class="fileInput"
+              aria-describedby="descCover"
             />
             <div class="dzMessage">
               <span class="dzIconWrap" aria-hidden="true">
@@ -94,16 +103,21 @@
                   <use href="img/icons.svg#coverIcon"></use>
                 </svg>
               </span>
-              <h3>Portada Original</h3>
-              <p>Arrastra aquí o haz clic para subir la imagen con texto</p>
+              <h3>
+                <label for="inputCover" class="dzTrigger">
+                  Portada Original
+                </label>
+              </h3>
+              <p id="descCover">
+                Arrastra aquí o haz clic para subir la imagen con texto
+              </p>
             </div>
-            <div class="dzPreview" id="previewCover"></div>
+            <div class="dzPreview" id="previewCover" hidden></div>
             <button
               type="button"
               class="btnRemoveFile"
-              title="Eliminar imagen"
               aria-label="Eliminar portada original"
-              style="display: none"
+              hidden
             >
               <svg class="svgIconSm" aria-hidden="true">
                 <use href="img/icons.svg#trashIcon"></use>
@@ -116,8 +130,10 @@
             <input
               type="file"
               id="inputClean"
+              name="cleanFile"
               accept="image/*"
               class="fileInput"
+              aria-describedby="descClean"
             />
             <div class="dzMessage">
               <span class="dzIconWrap" aria-hidden="true">
@@ -125,16 +141,21 @@
                   <use href="img/icons.svg#cleanIcon"></use>
                 </svg>
               </span>
-              <h3>Imagen Limpia (Sin Texto)</h3>
-              <p>Arrastra aquí o haz clic para subir la versión limpia</p>
+              <h3>
+                <label for="inputClean" class="dzTrigger">
+                  Imagen Limpia (Sin Texto)
+                </label>
+              </h3>
+              <p id="descClean">
+                Arrastra aquí o haz clic para subir la versión limpia
+              </p>
             </div>
-            <div class="dzPreview" id="previewClean"></div>
+            <div class="dzPreview" id="previewClean" hidden></div>
             <button
               type="button"
               class="btnRemoveFile"
-              title="Eliminar imagen"
               aria-label="Eliminar imagen limpia"
-              style="display: none"
+              hidden
             >
               <svg class="svgIconSm" aria-hidden="true">
                 <use href="img/icons.svg#trashIcon"></use>
@@ -147,8 +168,10 @@
             <input
               type="file"
               id="inputMask"
+              name="maskFile"
               accept="image/*"
               class="fileInput"
+              aria-describedby="descMask"
             />
             <div class="dzMessage">
               <span class="dzIconWrap" aria-hidden="true">
@@ -156,8 +179,10 @@
                   <use href="img/icons.svg#maskIcon"></use>
                 </svg>
               </span>
-              <h3>Máscara PNG</h3>
-              <p>Sube la máscara o usa el editor</p>
+              <h3>
+                <label for="inputMask" class="dzTrigger">Máscara PNG</label>
+              </h3>
+              <p id="descMask">Sube la máscara o usa el editor</p>
               <button
                 type="button"
                 id="btnPaintMask"
@@ -167,14 +192,13 @@
                 Pintar Máscara
               </button>
             </div>
-            <div class="dzPreview" id="previewMask"></div>
+            <div class="dzPreview" id="previewMask" hidden></div>
             <button
               type="button"
               class="btnEditMask"
               id="btnEditMask"
-              title="Editar máscara"
               aria-label="Editar máscara"
-              style="display: none"
+              hidden
             >
               <svg class="svgIconSm" aria-hidden="true">
                 <use href="img/icons.svg#brushIcon"></use>
@@ -183,9 +207,8 @@
             <button
               type="button"
               class="btnRemoveFile"
-              title="Eliminar máscara"
               aria-label="Eliminar máscara"
-              style="display: none"
+              hidden
             >
               <svg class="svgIconSm" aria-hidden="true">
                 <use href="img/icons.svg#trashIcon"></use>
@@ -200,9 +223,11 @@
             <input
               type="file"
               id="inputImages"
+              name="batchFiles"
               accept="image/*"
               class="fileInput"
               multiple
+              aria-describedby="descMultiple"
             />
             <div class="dzMessage">
               <span class="dzIconWrap" aria-hidden="true">
@@ -210,8 +235,14 @@
                   <use href="img/icons.svg#upscaleIcon"></use>
                 </svg>
               </span>
-              <h3>Arrastra aquí tus imágenes</h3>
-              <p>O haz clic para seleccionar archivos (soporta lotes)</p>
+              <h3>
+                <label for="inputImages" class="dzTrigger">
+                  Arrastra aquí tus imágenes
+                </label>
+              </h3>
+              <p id="descMultiple">
+                O haz clic para seleccionar archivos (soporta lotes)
+              </p>
             </div>
           </div>
         </div>
@@ -235,19 +266,23 @@
 
         <div class="parametersGrid">
           <!-- Ajuste de Color (Limpieza) -->
-          <div class="paramGroup" data-tool="cleaner">
-            <h3>Ajuste de Color</h3>
+          <fieldset class="paramGroup" data-tool="cleaner">
+            <legend class="paramLegend">Ajuste de Color</legend>
             <div class="controlRow">
-              <label class="checkboxContainer">
-                <input type="checkbox" id="paramColorMatch" checked />
-                <span class="checkmark"></span>
+              <label class="checkboxContainer" for="paramColorMatch">
+                <input
+                  type="checkbox"
+                  id="paramColorMatch"
+                  name="paramColorMatch"
+                  class="checkboxInput"
+                  checked
+                />
                 <span>Ajustar Color General (Color Match)</span>
               </label>
               <button
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideColorMatch"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Ajuste de Color General"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -256,16 +291,19 @@
               </button>
             </div>
             <div class="controlRow">
-              <label class="checkboxContainer">
-                <input type="checkbox" id="paramColorLocal" />
-                <span class="checkmark"></span>
+              <label class="checkboxContainer" for="paramColorLocal">
+                <input
+                  type="checkbox"
+                  id="paramColorLocal"
+                  name="paramColorLocal"
+                  class="checkboxInput"
+                />
                 <span>Ajustar Color Local (Dentro de Máscara)</span>
               </label>
               <button
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideColorLocal"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Ajuste de Color Local"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -275,7 +313,7 @@
             </div>
             <div class="controlRow">
               <label for="paramMethod">Método de Ajuste:</label>
-              <select id="paramMethod">
+              <select id="paramMethod" name="paramMethod">
                 <option value="stats" selected>Estadísticas (Stats)</option>
                 <option value="reinhard">Reinhard (Espacio Lab)</option>
                 <option value="lut">LUT (Histogram Matching)</option>
@@ -284,7 +322,6 @@
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideMethod"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Método de Ajuste"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -298,17 +335,20 @@
                 <input
                   type="range"
                   id="paramDilate"
+                  name="paramDilate"
                   min="0"
                   max="100"
                   value="20"
+                  aria-valuetext="20 px"
                 />
-                <span class="sliderValue" id="valDilate">20</span>
+                <output class="sliderValue" id="valDilate" for="paramDilate"
+                  >20</output
+                >
               </div>
               <button
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideDilate"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Dilación de Contexto"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -316,22 +356,26 @@
                 </svg>
               </button>
             </div>
-          </div>
+          </fieldset>
 
           <!-- Alineación y Bordes (Limpieza) -->
-          <div class="paramGroup" data-tool="cleaner">
-            <h3>Alineación y Bordes</h3>
+          <fieldset class="paramGroup" data-tool="cleaner">
+            <legend class="paramLegend">Alineación y Bordes</legend>
             <div class="controlRow">
-              <label class="checkboxContainer">
-                <input type="checkbox" id="paramHomography" checked />
-                <span class="checkmark"></span>
+              <label class="checkboxContainer" for="paramHomography">
+                <input
+                  type="checkbox"
+                  id="paramHomography"
+                  name="paramHomography"
+                  class="checkboxInput"
+                  checked
+                />
                 <span>Deformación por Homografía (Alinear IA - Beta)</span>
               </label>
               <button
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideHomography"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Deformación por Homografía"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -340,16 +384,20 @@
               </button>
             </div>
             <div class="controlRow">
-              <label class="checkboxContainer">
-                <input type="checkbox" id="paramMaskPriority" checked />
-                <span class="checkmark"></span>
+              <label class="checkboxContainer" for="paramMaskPriority">
+                <input
+                  type="checkbox"
+                  id="paramMaskPriority"
+                  name="paramMaskPriority"
+                  class="checkboxInput"
+                  checked
+                />
                 <span>Priorizar Puntos Cercanos a Máscara (Beta)</span>
               </label>
               <button
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideMaskPriority"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Priorizar Puntos Cercanos a Máscara"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -358,16 +406,19 @@
               </button>
             </div>
             <div class="controlRow">
-              <label class="checkboxContainer">
-                <input type="checkbox" id="paramFallbackDirect" />
-                <span class="checkmark"></span>
+              <label class="checkboxContainer" for="paramFallbackDirect">
+                <input
+                  type="checkbox"
+                  id="paramFallbackDirect"
+                  name="paramFallbackDirect"
+                  class="checkboxInput"
+                />
                 <span>Permitir Fallback a Alineación Directa (1:1)</span>
               </label>
               <button
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideFallbackDirect"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Fallback a Alineación Directa"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -381,18 +432,21 @@
                 <input
                   type="range"
                   id="paramBlur"
+                  name="paramBlur"
                   min="0"
                   max="20"
                   step="0.5"
                   value="4"
+                  aria-valuetext="4 px"
                 />
-                <span class="sliderValue" id="valBlur">4</span>
+                <output class="sliderValue" id="valBlur" for="paramBlur"
+                  >4</output
+                >
               </div>
               <button
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideBlur"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Difuminado del Borde"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -400,28 +454,30 @@
                 </svg>
               </button>
             </div>
-          </div>
+          </fieldset>
 
           <!-- Resolución Objetivo (Escalado por Lotes) -->
-          <div class="paramGroup toolHidden" data-tool="upscaler">
-            <h3>Resolución Objetivo</h3>
+          <fieldset class="paramGroup toolHidden" data-tool="upscaler">
+            <legend class="paramLegend">Resolución Objetivo</legend>
             <div class="controlRow">
               <label for="paramTargetRes">Dimensión deseada:</label>
               <div class="targetResContainer">
                 <input
                   type="number"
                   id="paramTargetRes"
+                  name="paramTargetRes"
+                  inputmode="numeric"
                   value="1400"
                   min="100"
                   max="10000"
                   class="targetResInput"
+                  aria-describedby="targetResHint"
                 />
                 <span class="targetResUnit">px</span>
                 <button
                   type="button"
                   class="btnInfoIcon"
                   data-guide-target="guideTargetRes"
-                  title="Detalles de Resolución"
                   aria-label="Información sobre Resolución Objetivo"
                 >
                   <svg class="svgIconXs" aria-hidden="true">
@@ -430,32 +486,37 @@
                 </button>
               </div>
             </div>
-            <p class="targetResHint">
+            <p class="targetResHint" id="targetResHint">
               Asegura el ancho mínimo en imágenes verticales y el alto mínimo en
               horizontales. Si Waifu2x supera este valor, se ajusta con
               <code>INTER_AREA</code>.
             </p>
-          </div>
+          </fieldset>
 
           <!-- Optimización Waifu2x (Compartido) -->
-          <div class="paramGroup" id="paramGroupWaifu2x">
-            <div class="groupHeader">
-              <h3>Optimización Waifu2x</h3>
-              <span class="badge badgeInfo" id="waifu2xBackendBadge"
-                >Acelerado por IA</span
-              >
-            </div>
+          <fieldset class="paramGroup" id="paramGroupWaifu2x">
+            <legend class="paramLegend">
+              <span class="groupHeader">
+                <span class="groupHeaderTitle">Optimización Waifu2x</span>
+                <span class="badge badgeInfo" id="waifu2xBackendBadge"
+                  >Acelerado por IA</span
+                >
+              </span>
+            </legend>
             <div class="controlRow" data-tool="cleaner">
-              <label class="checkboxContainer">
-                <input type="checkbox" id="paramWaifu2x" />
-                <span class="checkmark"></span>
+              <label class="checkboxContainer" for="paramWaifu2x">
+                <input
+                  type="checkbox"
+                  id="paramWaifu2x"
+                  name="paramWaifu2x"
+                  class="checkboxInput"
+                />
                 <span>Ejecutar Waifu2x en Imagen Limpia</span>
               </label>
               <button
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideWaifu2xExec"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Ejecutar Waifu2x en Imagen Limpia"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -465,7 +526,7 @@
             </div>
             <div class="controlRow">
               <label for="paramWaifu2xScale">Aumento de resolución:</label>
-              <select id="paramWaifu2xScale">
+              <select id="paramWaifu2xScale" name="paramWaifu2xScale">
                 <option value="none">Ninguno (1x)</option>
                 <option value="2x" selected>2x (Recomendado)</option>
                 <option value="4x">4x</option>
@@ -474,7 +535,6 @@
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideWaifu2xScale"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Aumento de resolución"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -484,7 +544,7 @@
             </div>
             <div class="controlRow">
               <label for="paramWaifu2xNoise">Reducción de Ruido:</label>
-              <select id="paramWaifu2xNoise">
+              <select id="paramWaifu2xNoise" name="paramWaifu2xNoise">
                 <option value="none">Ninguno</option>
                 <option value="1">Nivel 1</option>
                 <option value="2" selected>Nivel 2 (Recomendado)</option>
@@ -494,7 +554,6 @@
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideWaifu2xNoise"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Reducción de Ruido"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -504,7 +563,7 @@
             </div>
             <div class="controlRow">
               <label for="paramWaifu2xModel">Modelo Waifu2x:</label>
-              <select id="paramWaifu2xModel">
+              <select id="paramWaifu2xModel" name="paramWaifu2xModel">
                 <option value="cunet" selected>
                   models-cunet (Ilustraciones/LN)
                 </option>
@@ -514,7 +573,6 @@
                 type="button"
                 class="btnInfoIcon"
                 data-guide-target="guideWaifu2xModel"
-                title="Ver pros, contras y detalles"
                 aria-label="Información sobre Modelo Waifu2x"
               >
                 <svg class="svgIconXs" aria-hidden="true">
@@ -522,23 +580,26 @@
                 </svg>
               </button>
             </div>
-          </div>
+          </fieldset>
         </div>
 
         <!-- Consola de Progreso Compartida -->
-        <div
+        <pre
           id="consoleOutput"
           class="consoleBox"
-          style="display: none"
+          role="log"
           aria-live="polite"
-        ></div>
+          aria-label="Consola de progreso"
+          tabindex="0"
+          hidden
+        ></pre>
 
         <!-- Resumen de Lote (Escalador) -->
         <div
           id="summaryOutput"
           class="summaryBox toolHidden"
           data-tool="upscaler"
-          style="display: none"
+          hidden
         ></div>
 
         <!-- Acciones Principales -->
@@ -567,7 +628,7 @@
       </section>
 
       <!-- Sección 3: Resultados (Adaptativa según modo) -->
-      <section class="sectionCard" id="sectionResult" style="display: none">
+      <section class="sectionCard" id="sectionResult" hidden>
         <!-- Vista Resultado Limpieza -->
         <div id="resultCleaner" data-tool="cleaner">
           <h2 class="sectionTitle">3. Comparación y Descarga</h2>
@@ -583,27 +644,24 @@
               </svg>
               <span>Restablecer Vista</span>
             </button>
-            <a
-              id="btnDownloadCleaner"
-              class="btn btnSuccess"
-              download="portada_limpia_restaurada.png"
-            >
+            <button type="button" id="btnDownloadCleaner" class="btn btnSuccess">
               <svg class="svgIconSm" aria-hidden="true">
                 <use href="img/icons.svg#downloadIcon"></use>
               </svg>
               <span>Descargar Resultado</span>
-            </a>
+            </button>
           </div>
 
-          <div class="viewerInstructions">
-            <span>
-              <svg class="svgIconSm" aria-hidden="true">
-                <use href="img/icons.svg#infoIcon"></use>
-              </svg>
-              Usa la rueda del mouse para hacer <strong>Zoom</strong> y arrastra
-              la imagen para moverla. Arrastra la barra central para comparar.
-            </span>
-          </div>
+          <p class="viewerInstructions">
+            <svg class="svgIconSm" aria-hidden="true">
+              <use href="img/icons.svg#infoIcon"></use>
+            </svg>
+            <span
+              >Usa la rueda del mouse para hacer <strong>Zoom</strong> y
+              arrastra la imagen para moverla. Arrastra la barra central para
+              comparar.</span
+            >
+          </p>
 
           <div class="compareViewerOuter">
             <div class="compareViewer" id="cleanerCompareViewer">
@@ -611,13 +669,11 @@
                 <img
                   id="cleanerImgBefore"
                   class="compareImgBefore"
-                  src=""
                   alt="Original"
                 />
                 <img
                   id="cleanerImgAfter"
                   class="compareImgAfter"
-                  src=""
                   alt="Resultado"
                 />
               </div>
@@ -625,10 +681,12 @@
                 class="compareHandle"
                 id="cleanerCompareHandle"
                 role="slider"
+                tabindex="0"
                 aria-label="Deslizador de comparación"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow="50"
+                aria-valuetext="50%"
               >
                 <div class="handleLine"></div>
                 <div class="handleButton" aria-hidden="true">
@@ -667,24 +725,28 @@
         <p class="footerCopy">
           &copy; 2026 Kasnia Project &middot; Herramienta web de limpieza y
           escalado de ilustraciones
-          <br />
-          <a
-            href="https://github.com/DiegoM74/limpieza-imagenes"
-            class="footerLink"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <svg class="svgIconXs" aria-hidden="true">
-              <use href="img/icons.svg#githubIcon"></use>
-            </svg>
-            <span>Repositorio GitHub</span>
-          </a>
         </p>
+        <a
+          href="https://github.com/DiegoM74/limpieza-imagenes"
+          class="footerLink"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg class="svgIconXs" aria-hidden="true">
+            <use href="img/icons.svg#githubIcon"></use>
+          </svg>
+          <span>Repositorio GitHub</span>
+        </a>
       </div>
     </footer>
 
     <!-- MODAL: Editor de Máscara -->
-    <dialog id="maskModal" class="modalDialog" aria-labelledby="maskModalTitle">
+    <dialog
+      id="maskModal"
+      class="modalDialog"
+      closedby="any"
+      aria-labelledby="maskModalTitle"
+    >
       <div class="modalContent">
         <div class="modalHeader">
           <h2 id="maskModalTitle">Dibujar Máscara de Limpieza</h2>
@@ -706,11 +768,16 @@
           </p>
 
           <div class="editorControls">
-            <div class="controlRow toolsRow">
+            <div
+              class="controlRow toolsRow"
+              role="toolbar"
+              aria-label="Herramientas de máscara"
+            >
               <button
                 type="button"
                 id="editorToolBrush"
                 class="btn btnPrimary btnSm active"
+                aria-pressed="true"
               >
                 <svg class="svgIconSm" aria-hidden="true">
                   <use href="img/icons.svg#brushIcon"></use>
@@ -721,6 +788,7 @@
                 type="button"
                 id="editorToolEraser"
                 class="btn btnSecondary btnSm"
+                aria-pressed="false"
               >
                 <svg class="svgIconSm" aria-hidden="true">
                   <use href="img/icons.svg#eraserIcon"></use>
@@ -731,6 +799,7 @@
                 type="button"
                 id="editorToolPan"
                 class="btn btnSecondary btnSm"
+                aria-pressed="false"
               >
                 <svg class="svgIconSm" aria-hidden="true">
                   <use href="img/icons.svg#panIcon"></use>
@@ -755,12 +824,15 @@
                 <input
                   type="range"
                   id="editorBrushSize"
+                  name="editorBrushSize"
                   min="2"
                   max="100"
                   value="20"
+                  aria-valuetext="20 px"
                 />
                 <span class="sliderReadout">
-                  <span id="editorValBrushSize">20</span
+                  <output id="editorValBrushSize" for="editorBrushSize"
+                    >20</output
                   ><span class="unit">px</span>
                 </span>
                 <div class="brushPreviewContainer" aria-hidden="true">
@@ -773,12 +845,14 @@
                 <input
                   type="range"
                   id="editorOpacity"
+                  name="editorOpacity"
                   min="0.1"
                   max="1.0"
                   step="0.1"
                   value="0.7"
+                  aria-valuetext="0.7"
                 />
-                <span id="editorValOpacity">0.7</span>
+                <output id="editorValOpacity" for="editorOpacity">0.7</output>
               </div>
             </div>
           </div>
@@ -805,7 +879,9 @@
     <dialog
       id="confirmModal"
       class="modalDialog modalDialogSheet"
+      closedby="any"
       aria-labelledby="confirmModalTitle"
+      aria-describedby="confirmModalText"
     >
       <div class="modalContent confirmModalContent">
         <div class="modalHeader">
@@ -817,7 +893,12 @@
           </p>
         </div>
         <div class="modalFooter">
-          <button type="button" id="confirmCancel" class="btn btnSecondary">
+          <button
+            type="button"
+            id="confirmCancel"
+            class="btn btnSecondary"
+            autofocus
+          >
             Cancelar
           </button>
           <button type="button" id="confirmAccept" class="btn btnDanger">
@@ -831,6 +912,7 @@
     <dialog
       id="compareModal"
       class="modalDialog"
+      closedby="any"
       aria-labelledby="compareTitle"
     >
       <div class="modalContent compareModalContent">
@@ -866,13 +948,11 @@
                 <img
                   id="modalImgBefore"
                   class="compareImgBefore"
-                  src=""
                   alt="Original"
                 />
                 <img
                   id="modalImgAfter"
                   class="compareImgAfter"
-                  src=""
                   alt="Resultado"
                 />
               </div>
@@ -880,10 +960,12 @@
                 class="compareHandle"
                 id="modalCompareHandle"
                 role="slider"
+                tabindex="0"
                 aria-label="Deslizador de comparación"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow="50"
+                aria-valuetext="50%"
               >
                 <div class="handleLine"></div>
                 <div class="handleButton" aria-hidden="true">
@@ -893,11 +975,11 @@
                 </div>
               </div>
               <div class="compareLabel compareLabelLeft">
-                <span class="labelTitle">Original</span><br />
+                <span class="labelTitle">Original</span>
                 <span id="compareInfoBefore"></span>
               </div>
               <div class="compareLabel compareLabelRight">
-                <span class="labelTitle">Procesada</span><br />
+                <span class="labelTitle">Procesada</span>
                 <span id="compareInfoAfter"></span>
               </div>
             </div>
@@ -910,6 +992,7 @@
     <dialog
       id="guideModal"
       class="modalDialog modalDialogSheet"
+      closedby="any"
       aria-labelledby="guideModalTitle"
     >
       <div class="modalContent guideModalContent">
@@ -935,12 +1018,15 @@
               class="guideFilterGroup"
               id="guideFilterGroup"
               data-active-filter="current"
+              role="group"
+              aria-label="Filtrar opciones de la guía"
             >
               <span class="guideFilterIndicator" aria-hidden="true"></span>
               <button
                 type="button"
                 class="guideFilterBtn active"
                 data-guide-filter="current"
+                aria-pressed="true"
               >
                 Modo actual
               </button>
@@ -948,6 +1034,7 @@
                 type="button"
                 class="guideFilterBtn"
                 data-guide-filter="all"
+                aria-pressed="false"
               >
                 Ver todas
               </button>
@@ -964,26 +1051,55 @@
     </dialog>
 
     <!-- UPNG.js + Pako (PNG 24-bit) y JSZip (Empaquetado por lotes) -->
-    <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/upng-js@2.1.0/UPNG.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script
+      defer
+      fetchpriority="low"
+      src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"
+      integrity="sha384-rNlaE5fs9dGIjmxWDALQh/RBAaGRYT5ChrzHo6tRfgrZ36iRFAiquP5g41Jsv+0j"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    ></script>
+    <script
+      defer
+      fetchpriority="low"
+      src="https://cdn.jsdelivr.net/npm/upng-js@2.1.0/UPNG.min.js"
+      integrity="sha384-tKrWrVJ1Yj4+eM1lrCHOipkGspgh/8zb0I9epkdFmOIvSa6mybFJDaiVIrfCCvQw"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    ></script>
+    <script
+      defer
+      fetchpriority="low"
+      src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
+      integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    ></script>
 
     <!-- ONNX Runtime Web con soporte WebGPU y WASM -->
-    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"></script>
-    <script src="js/waifu2x-engine.js?v=2.0"></script>
+    <script
+      defer
+      fetchpriority="low"
+      src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"
+      integrity="sha384-kLVmxu3ZkURUzln+3FiMoTAFDFOD8PoImWtQkQG9BudtlZyzyFAfNErJUTSB7at7"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    ></script>
+    <script defer src="js/waifu2x-engine.js?v=2.1"></script>
 
     <!-- Módulos de la aplicación -->
-    <script src="js/shared.js?v=3.0"></script>
-    <script src="js/guide.js?v=3.0"></script>
-    <script src="js/cleaner.js?v=3.0"></script>
-    <script src="js/upscaler.js?v=3.0"></script>
+    <script defer src="js/shared.js?v=3.2"></script>
+    <script defer src="js/guide.js?v=3.2"></script>
+    <script defer src="js/cleaner.js?v=3.2"></script>
+    <script defer src="js/upscaler.js?v=3.2"></script>
 
-    <!-- OpenCV.js asíncrono -->
+    <!-- OpenCV.js (URL mutable 4.x sin CORS: omitir integrity y crossorigin) -->
     <script
-      async
+      id="opencvScript"
+      defer
+      fetchpriority="high"
       src="https://docs.opencv.org/4.x/opencv.js"
-      onload="onOpenCvReady()"
-      onerror="onOpenCvError()"
+      referrerpolicy="no-referrer"
     ></script>
   </body>
 </html>

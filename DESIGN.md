@@ -77,6 +77,7 @@ Todos los valores visuales están centralizados en `:root` dentro de `public/css
 | `--infoTint` / `--infoBorder` / `--infoText`                                  | `rgba(100, 210, 255, 0.12)` / `0.3` / `#64d2ff`                             | Badge informativo de backend CPU/WASM                                                             |
 | `--consoleText`                                                               | `#6ee7b7`                                                                   | Salida de consola `#consoleOutput`                                                                |
 | `--maskPreviewFill` / `--maskCursorFill`                                      | `rgba(255, 255, 255, 0.45)` / `0.22`                                        | Vista previa y cursor flotante del pincel en el editor                                            |
+| `--scrollbarThumb` / `--scrollbarTrack`                                       | `#63677a` / `var(--surfaceSecondary)`                                       | Pulgar y pista de scrollbars con contraste $\ge 3:1$ (reforzado en `prefers-contrast: more`)     |
 
 ### 3.2 Radios, Espaciado y Contenedor
 
@@ -103,31 +104,32 @@ Todos los valores visuales están centralizados en `:root` dentro de `public/css
 ### 4.1 Cabecera y Selector de Modo (`.appHeader`, `.modeSwitcher`)
 
 - Página única sin barra de navegación fija (`navbar`), sin botón "Volver arriba" y sin resplandor ambiental (`ambient glow`).
-- `.appHeader` centrada dentro de `<main class="mainContainer">` con `<h1>` ("Suite de Ilustraciones Web", `clamp(2rem, 4.5vw, 2.75rem)`, peso `800`, `--trackingTight`) y subtítulo descriptivo (`text-wrap: pretty`).
-- `.modeSwitcher`: Segmented Control de dos columnas iguales (`grid-template-columns: 1fr 1fr`) en cápsula `--radiusFull` con indicador deslizante `.modeIndicator` accionado por `data-active-mode="cleaner|upscaler"`.
+- `<header class="appHeader">` ubicado como landmark `banner` hermano superior de `<main class="mainContainer">`, centrado con el mismo ancho `--containerMaxWidth`, con `<h1>` ("Suite de Ilustraciones Web", `clamp(2rem, 1.25rem + 2.5vw, 2.75rem)`, peso `800`, `--trackingTight`) y subtítulo descriptivo (`text-wrap: pretty`).
+- `.modeSwitcher`: Segmented Control de dos columnas iguales (`grid-template-columns: 1fr 1fr`) en cápsula `--radiusFull` con indicador deslizante `.modeIndicator` accionado por `data-active-mode="cleaner|upscaler"`, `focusgroup="tablist nomemory"`, roving `tabindex` y navegación por flechas (`ArrowLeft`/`ArrowRight`/`Home`/`End`).
 
 ### 4.2 Flujo Principal `1 → 2 → 3`
 
 - **Sección 1 (`.dropzonesContainer`, `.dropzone`):**
   - Rejilla CSS intrínseca (`repeat(auto-fit, minmax(min(100%, 240px), 1fr))`) que se adapta automáticamente sin media queries de columnas.
   - Modo Limpieza: 3 zonas paralelas (`#dzCover`, `#dzClean`, `#dzMask`); Modo Escalado: 1 zona múltiple (`#dzMultiple`).
-  - Iconos en caja `.dzIconWrap` (`48×48px`), botones flotantes sobre vista previa (`.btnEditMask`, `.btnRemoveFile`) de `36×36px` visuales con superficie `.surfaceActionGlass` y área táctil extendida de `44×44px` vía `::after`.
-- **Sección 2 (`.parametersGrid`, `.paramGroup`, `.controlRow`):**
+  - Inputs `.fileInput` ocultos solo visualmente (accesibles por teclado y lectores de pantalla) mediante `<label class="dzTrigger">` con pseudo-elemento expansivo y foco visible en `.dropzone:has(.fileInput:focus-visible)`.
+  - Iconos en caja `.dzIconWrap` (`48×48px`), botones flotantes sobre vista previa (`.btnEditMask`, `.btnRemoveFile`) de `36×36px` visuales con superficie `.surfaceActionGlass` y área táctil extendida de `48×48px` vía `::after`.
+- **Sección 2 (`.parametersGrid`, `fieldset.paramGroup`, `.controlRow`):**
   - Rejilla CSS intrínseca (`repeat(auto-fit, minmax(min(100%, 420px), 1fr))`) con `min-width: 0` en `.paramGroup` y sus controles para evitar desbordamientos en anchos intermedios, pasando de 2 columnas a 1 automáticamente cuando el espacio disponible no alcanza.
-  - Contenedor consultable (`container: paramGroup / inline-size`): cuando una tarjeta `.paramGroup` baja de `380px` (`@container paramGroup (inline-size < 380px)`), las filas `.controlRow` apilan su etiqueta sobre el control y permiten ajuste de línea sin desbordamiento.
-  - Controles unificados: checkboxes con trazo acentuado en `--accentContrastText`, sliders con thumb personalizado y lectura `tabular-nums`, botones contextuales `.btnInfoIcon` con área táctil `44×44px`, selects estilizados en oscuro con mejora progresiva `@supports (appearance: base-select)` (`::picker(select)` con cristal y `@starting-style`), consola `#consoleOutput` y resumen `#summaryOutput`.
+  - Cada grupo es un `<fieldset class="paramGroup">` con `<legend class="paramLegend">` como primer hijo y contenedor consultable (`container: paramGroup / inline-size`): cuando una tarjeta baja de `380px` (`@container paramGroup (inline-size < 380px)`), las filas `.controlRow` apilan su etiqueta sobre el control y permiten ajuste de línea sin desbordamiento.
+  - Controles unificados: `<input type="checkbox">` nativos estilizados con `appearance: none` y `for`/`id` explícitos, sliders con pista dedicada, área táctil ampliada y lectura `<output>` con `tabular-nums`, botones contextuales `.btnInfoIcon` con área táctil `44×44px`, selects estilizados en oscuro con mejora progresiva `@supports (appearance: base-select)` (`::picker(select)` con cristal, `@starting-style` y `transition-behavior: allow-discrete`), consola `<pre id="consoleOutput" role="log">` y resumen `#summaryOutput`.
   - Acciones principales (`#btnProcess`, `#btnDownloadBatch`) con altura mínima `48px` (`.btnLarge`).
 - **Sección 3 (`#sectionResult`):**
-  - **Visor Comparador (`.compareViewer`):** Fondo neutro `--viewerCanvasBg`, altura fluida (`clamp(360px, 65dvh, 700px)`), división mediante `clip-path: inset(...)` e interacción 1:1 por **Pointer Events** (`setPointerCapture`). El tirador `.compareHandle` aloja una línea de `2px` y botón circular `44×44px` con icono `#compareArrowsIcon`.
-  - **Lista de Lotes (`.resultsGrid`, `.resultItem`):** Contenedor consultable (`container: resultsList / inline-size`) con tarjetas horizontales en `--surfaceSecondary`, miniatura `72×72px`, metadatos `tabular-nums` y acciones (`Comparar` en `.btnSecondary`, `Eliminar` en `.btnDangerSoft`) que saltan a fila inferior cuando el ancho disponible baja de `520px`.
+  - **Visor Comparador (`.compareViewer`):** Fondo neutro `--viewerCanvasBg`, altura fluida (`clamp(360px, 65dvh, 700px)`), división mediante `clip-path: inset(...)` e interacción 1:1 por **Pointer Events** (`setPointerCapture`) y teclado (`ArrowLeft`/`ArrowRight`/`Home`/`End`). El tirador `.compareHandle` aloja una línea de `2px` y botón circular `44×44px` con icono `#compareArrowsIcon`.
+  - **Lista de Lotes (`.resultsGrid`, `.resultItem`):** Contenedor consultable (`container: resultsList / inline-size`) con tarjetas `<article class="resultItem">` en `--surfaceSecondary`, miniatura `72×72px` (`loading="lazy"`), metadatos `tabular-nums` y acciones (`Comparar` en `.btnSecondary`, `Eliminar` en `.btnDangerSoft` con `aria-label` por archivo) que saltan a fila inferior cuando el ancho disponible baja de `520px`.
 
 ### 4.3 Pantalla de Carga y Modales `<dialog>`
 
-- **Overlay inicial (`#loadingOverlay`):** Backdrop translúcido con spinner en `--accentColor` y fade-out mediante clase `.isHidden` al inicializar OpenCV.js.
+- **Overlay inicial (`#loadingOverlay`):** Backdrop translúcido con `<progress class="spinner">` en `--accentColor` y fade-out mediante clase `.isHidden` al inicializar OpenCV.js.
 - **Modales nativos (`#maskModal`, `#confirmModal`, `#compareModal`, `#guideModal`):**
-  - Implementados con `<dialog class="modalDialog">` gestionado por `AppShared.openDialog`, `AppShared.closeDialog` y `AppShared.bindDialogDismiss`.
-  - Entrada desde `opacity: 0; transform: scale(0.95)` vía `@starting-style` (`240ms var(--easeOutStrong)`) y salida interrumpible (`isClosing`, `160ms`).
-  - Bloqueo del scroll del documento mientras cualquier diálogo está abierto sin desplazamiento lateral gracias a `scrollbar-gutter: stable` y `html:has(.modalDialog[open]) { overflow: hidden; }`.
+  - Implementados con `<dialog class="modalDialog" closedby="any">` gestionado por `AppShared.openDialog`, `AppShared.closeDialog` y `AppShared.bindDialogDismiss`.
+  - Entrada/salida en _top layer_ desde `opacity: 0; transform: scale(0.95)` vía `@starting-style` + `overlay` y `transition-behavior: allow-discrete` (`240ms` entrada / `160ms` salida), con fallback `[data-closing]` basado en `getAnimations()` para navegadores sin transición discreta de `display`/`overlay`.
+  - Contención de scroll sobre el fondo mediante `overscroll-behavior: contain` en `.modalDialog:modal` y `.modalDialog::backdrop` (con `overflow: hidden` en `::backdrop`), evitando `overflow: hidden` en `html` cuando se abre un diálogo.
   - En pantallas `<= 680px`, `#confirmModal` y `#guideModal` (`.modalDialogSheet`) emergen como _bottom sheets_ desde abajo con curva `--easeDrawer` y radios superiores `--radiusXLarge`; `#maskModal` y `#compareModal` conservan máxima área útil (`92dvh`).
   - En `#compareModal`, las etiquetas `.compareLabel` emplean cristal translúcido `--surfaceGlass`.
 
@@ -135,7 +137,7 @@ Todos los valores visuales están centralizados en `:root` dentro de `public/css
 
 - Pie minimalista en `--surfaceSecondary` con borde superior `--borderSubtle`:
   - `© 2026 Kasnia Project · Herramienta web de limpieza y escalado de ilustraciones`
-  - Salto de línea y enlace `Repositorio GitHub` (`https://github.com/DiegoM74/limpieza-imagenes`) con icono `#githubIcon` y área táctil mínima de `44px`.
+  - Enlace `Repositorio GitHub` (`https://github.com/DiegoM74/limpieza-imagenes`) como bloque separado con icono `#githubIcon` y área táctil mínima de `44px`.
 
 ---
 
@@ -153,7 +155,7 @@ Todos los valores visuales están centralizados en `:root` dentro de `public/css
 6. **Accesibilidad:**
    - Área táctil mínima de `44×44px` en botones/enlaces principales o hit-area extendida en botones compactos.
    - Foco visible global `:focus-visible { outline: 2px solid var(--accentColor); outline-offset: 3px; }`.
-   - Soporte obligatorio para `@media (prefers-reduced-motion: reduce)`, `@media (prefers-reduced-transparency: reduce)` y `@media (prefers-contrast: more)`.
+   - Soporte obligatorio para `@media (prefers-reduced-motion: reduce)`, `@media (prefers-reduced-transparency: reduce)`, `@media (prefers-contrast: more)` y `@media (forced-colors: active)`.
 
 ---
 
@@ -161,7 +163,7 @@ Todos los valores visuales están centralizados en `:root` dentro de `public/css
 
 - **Solo modo oscuro (`#0d0e12`):** La herramienta se utiliza para inspeccionar y restaurar ilustraciones y portadas; un entorno neutro oscuro de bajo deslumbramiento mejora la percepción cromática y evita fatiga visual.
 - **Tipografía `Inter` desde Google Fonts:** Aporta ajuste óptico (`opsz`), cifras tabulares limpias y rasgos distintivos (`cv02`–`cv11`) sin añadir archivos de fuente pesados al repositorio estático.
-- **`<dialog>` nativo + `scrollbar-gutter: stable`:** Garantiza _top layer_ automático (incluso al abrir `#confirmModal` sobre `#maskModal`), cierre nativo con `Escape` y bloqueo del scroll del fondo sin saltos horizontales de layout.
-- **`bindDialogDismiss` con comprobación de `pointerdown`:** Evita que arrastrar un slider, trazo o comparador hacia fuera del modal dispare un cierre accidental al soltar sobre el backdrop.
+- **`<dialog closedby="any">` + `overscroll-behavior: contain`:** Garantiza _top layer_ automático (incluso al abrir `#confirmModal` sobre `#maskModal`), cierre nativo con `Escape` y light-dismiss declarativo, conteniendo el scroll del fondo sin mutar el overflow de `<html>`.
+- **`bindDialogDismiss` con comprobación geométrica de fallback:** En navegadores sin soporte nativo de `closedby="any"`, comprueba que `pointerdown` y `pointerup` ocurran fuera del rectángulo del diálogo para evitar cierres accidentales al arrastrar sliders, trazos o comparadores hacia fuera.
 - **Pointer Events con `setPointerCapture` en `createCompareViewer`:** Mantiene seguimiento 1:1 del divisor y del paneo aunque el cursor salga del área del visor e ignora toques adicionales concurrentes.
 - **Mejora progresiva con `@supports (appearance: base-select)`:** Ofrece el menú estilizado moderno con glassmorphism y `@starting-style` en navegadores compatibles, manteniendo un `<select>` oscuro limpio en el resto.

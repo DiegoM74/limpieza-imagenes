@@ -19,6 +19,13 @@ window.CleanerTool = (function () {
   let imgMask = null;
   let hasResult = false;
   let resultViewer = null;
+  let latestResultCanvas = null;
+
+  const PREVIEW_ALT_BY_DROPZONE = {
+    dzCover: "Vista previa de portada original",
+    dzClean: "Vista previa de imagen limpia",
+    dzMask: "Vista previa de máscara",
+  };
 
   // Editor de Máscara
   let bgCanvas = null;
@@ -58,6 +65,18 @@ window.CleanerTool = (function () {
       resetBtnEl: document.getElementById("btnResetView"),
     });
 
+    const btnDownload = document.getElementById("btnDownloadCleaner");
+    if (btnDownload) {
+      btnDownload.addEventListener("click", () => {
+        if (latestResultCanvas) {
+          downloadCanvasAsOptimizedPng(
+            latestResultCanvas,
+            "portada_limpia_restaurada.png",
+          );
+        }
+      });
+    }
+
     S.registerModule(MODE, {
       onModeChange: (activeMode) => {
         if (activeMode !== MODE) return;
@@ -74,7 +93,7 @@ window.CleanerTool = (function () {
   function syncResultVisibility() {
     const secResult = document.getElementById("sectionResult");
     if (secResult && window.AppShared.getActiveMode() === MODE) {
-      secResult.style.display = hasResult ? "block" : "none";
+      secResult.hidden = !hasResult;
     }
   }
 
@@ -97,7 +116,7 @@ window.CleanerTool = (function () {
       const isModalOpen =
         modal &&
         modal.open &&
-        !modal.classList.contains("isClosing") &&
+        !modal.hasAttribute("data-closing") &&
         !(confirmModal && confirmModal.open);
       if (!isModalOpen) return;
 
@@ -125,7 +144,7 @@ window.CleanerTool = (function () {
       if (e.code === "Space") {
         spacePressed = false;
         const modal = document.getElementById("maskModal");
-        if (modal && modal.open && !modal.classList.contains("isClosing")) {
+        if (modal && modal.open && !modal.hasAttribute("data-closing")) {
           updateCursor();
         }
       }
@@ -177,6 +196,8 @@ window.CleanerTool = (function () {
 
       dz.addEventListener("click", (e) => {
         if (
+          e.target.closest("label") ||
+          e.target.closest("input") ||
           e.target.closest("button") ||
           e.target.closest(".btnRemoveFile") ||
           e.target.closest(".btnEditMask")
@@ -233,12 +254,13 @@ window.CleanerTool = (function () {
       img.onload = () => {
         const dz = document.getElementById(dzId);
         const preview = dz.querySelector(".dzPreview");
-        preview.innerHTML = "";
-        preview.appendChild(img.cloneNode(true));
-        preview.style.display = "block";
+        const previewImg = img.cloneNode(true);
+        previewImg.alt = PREVIEW_ALT_BY_DROPZONE[dzId] || "Vista previa";
+        preview.replaceChildren(previewImg);
+        preview.hidden = false;
 
         const btnRemove = dz.querySelector(".btnRemoveFile");
-        if (btnRemove) btnRemove.style.display = "flex";
+        if (btnRemove) btnRemove.hidden = false;
 
         if (dzId === "dzCover") {
           imgOriginal = img;
@@ -252,7 +274,7 @@ window.CleanerTool = (function () {
           imgMask = img;
           S.log("Máscara externa cargada.", "info", MODE);
           const btnEdit = dz.querySelector(".btnEditMask");
-          if (btnEdit) btnEdit.style.display = "flex";
+          if (btnEdit) btnEdit.hidden = false;
         }
 
         checkReadyToProcess();
@@ -273,10 +295,10 @@ window.CleanerTool = (function () {
 
     if (input) input.value = "";
     if (preview) {
-      preview.innerHTML = "";
-      preview.style.display = "none";
+      preview.replaceChildren();
+      preview.hidden = true;
     }
-    if (btnRemove) btnRemove.style.display = "none";
+    if (btnRemove) btnRemove.hidden = true;
 
     if (dzId === "dzCover") {
       imgOriginal = null;
@@ -289,7 +311,7 @@ window.CleanerTool = (function () {
     } else if (dzId === "dzMask") {
       imgMask = null;
       const btnEdit = dz.querySelector(".btnEditMask");
-      if (btnEdit) btnEdit.style.display = "none";
+      if (btnEdit) btnEdit.hidden = true;
       S.log("Máscara eliminada.", "info", MODE);
     }
 
@@ -311,7 +333,8 @@ window.CleanerTool = (function () {
       const label = document.getElementById(s.valId);
       if (slider && label) {
         slider.addEventListener("input", () => {
-          label.innerText = slider.value;
+          label.textContent = slider.value;
+          slider.setAttribute("aria-valuetext", `${slider.value} px`);
         });
       }
     });
@@ -373,7 +396,13 @@ window.CleanerTool = (function () {
 
     if (btnClose) btnClose.addEventListener("click", closeModal);
     if (btnCancel) btnCancel.addEventListener("click", closeModal);
-    if (modal) S.bindDialogDismiss(modal, closeModal);
+    if (modal) {
+      S.bindDialogDismiss(modal, closeModal);
+      modal.addEventListener("close", () => {
+        const cursor = document.getElementById("editorBrushCursor");
+        if (cursor) cursor.style.display = "none";
+      });
+    }
 
     if (btnSave) {
       btnSave.addEventListener("click", () => {
@@ -382,9 +411,10 @@ window.CleanerTool = (function () {
         img.onload = () => {
           const preview = document.getElementById("previewMask");
           if (preview) {
-            preview.innerHTML = "";
-            preview.appendChild(img.cloneNode(true));
-            preview.style.display = "block";
+            const previewImg = img.cloneNode(true);
+            previewImg.alt = PREVIEW_ALT_BY_DROPZONE.dzMask;
+            preview.replaceChildren(previewImg);
+            preview.hidden = false;
           }
 
           imgMask = img;
@@ -392,9 +422,9 @@ window.CleanerTool = (function () {
           checkReadyToProcess();
 
           const btnRemove = document.querySelector("#dzMask .btnRemoveFile");
-          if (btnRemove) btnRemove.style.display = "flex";
+          if (btnRemove) btnRemove.hidden = false;
           const btnEdit = document.querySelector("#dzMask .btnEditMask");
-          if (btnEdit) btnEdit.style.display = "flex";
+          if (btnEdit) btnEdit.hidden = false;
 
           closeModal();
         };
@@ -426,7 +456,9 @@ window.CleanerTool = (function () {
     function setActiveToolButton(activeBtn) {
       [btnBrush, btnEraser, btnPan].forEach((btn) => {
         if (!btn) return;
-        if (btn === activeBtn) {
+        const isActive = btn === activeBtn;
+        btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+        if (isActive) {
           btn.classList.add("active", "btnPrimary");
           btn.classList.remove("btnSecondary");
         } else {
@@ -470,7 +502,8 @@ window.CleanerTool = (function () {
     if (brushSizeSlider) {
       brushSizeSlider.addEventListener("input", () => {
         brushSize = parseInt(brushSizeSlider.value, 10);
-        if (brushSizeVal) brushSizeVal.innerText = brushSize;
+        if (brushSizeVal) brushSizeVal.textContent = brushSize;
+        brushSizeSlider.setAttribute("aria-valuetext", `${brushSize} px`);
         updateBrushPreview();
       });
     }
@@ -478,7 +511,8 @@ window.CleanerTool = (function () {
     if (opacitySlider) {
       opacitySlider.addEventListener("input", () => {
         const opacity = parseFloat(opacitySlider.value);
-        if (opacityVal) opacityVal.innerText = opacity.toFixed(1);
+        if (opacityVal) opacityVal.textContent = opacity.toFixed(1);
+        opacitySlider.setAttribute("aria-valuetext", opacity.toFixed(1));
         paintCanvas.style.opacity = opacity;
       });
     }
@@ -779,7 +813,10 @@ window.CleanerTool = (function () {
     }
 
     const brushSizeElem = document.getElementById("editorBrushSize");
-    if (brushSizeElem) brushSize = parseInt(brushSizeElem.value, 10);
+    if (brushSizeElem) {
+      brushSize = parseInt(brushSizeElem.value, 10);
+      brushSizeElem.setAttribute("aria-valuetext", `${brushSize} px`);
+    }
     const brushPreview = document.getElementById("brushPreview");
     if (brushPreview) {
       const visualSize = Math.max(2, (brushSize / 100) * 46);
@@ -789,8 +826,11 @@ window.CleanerTool = (function () {
 
     const opacitySlider = document.getElementById("editorOpacity");
     const opacityVal = document.getElementById("editorValOpacity");
-    if (opacitySlider) opacitySlider.value = 0.7;
-    if (opacityVal) opacityVal.innerText = "0.7";
+    if (opacitySlider) {
+      opacitySlider.value = 0.7;
+      opacitySlider.setAttribute("aria-valuetext", "0.7");
+    }
+    if (opacityVal) opacityVal.textContent = "0.7";
     paintCanvas.style.opacity = 0.7;
 
     const btnBrush = document.getElementById("editorToolBrush");
@@ -799,7 +839,9 @@ window.CleanerTool = (function () {
     currentTool = "brush";
     [btnBrush, btnEraser, btnPan].forEach((btn) => {
       if (!btn) return;
-      if (btn === btnBrush) {
+      const isActive = btn === btnBrush;
+      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+      if (isActive) {
         btn.classList.add("active", "btnPrimary");
         btn.classList.remove("btnSecondary");
       } else {
@@ -1396,16 +1438,7 @@ window.CleanerTool = (function () {
       );
 
       const dataURL = finalCanvas.toDataURL("image/jpeg", 0.95);
-      const btnDownload = document.getElementById("btnDownloadCleaner");
-      if (btnDownload) {
-        btnDownload.onclick = (e) => {
-          e.preventDefault();
-          downloadCanvasAsOptimizedPng(
-            finalCanvas,
-            "portada_limpia_restaurada.png",
-          );
-        };
-      }
+      latestResultCanvas = finalCanvas;
 
       hasResult = true;
       syncResultVisibility();
