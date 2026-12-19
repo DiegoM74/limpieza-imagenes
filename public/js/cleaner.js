@@ -2275,6 +2275,144 @@ window.CleanerTool = (function () {
   // ALINEACIÓN HÍBRIDA (PRE-ESCALA INTER_AREA + ORB CON INVMASK + PIRÁMIDE ECC)
   // ────────────────────────────────────────────────────────────────────────────
 
+  function warpWithTotalInvMat(srcMat, targetW, targetH, totalInvMat3) {
+    const S = window.AppShared;
+    const dsize = new cv.Size(targetW, targetH);
+    let base = null;
+    let warped = null;
+    let mWarp = null;
+
+    try {
+      base = new cv.Mat();
+      if (srcMat.cols > targetW || srcMat.rows > targetH) {
+        cv.resize(srcMat, base, dsize, 0, 0, cv.INTER_AREA);
+      } else if (srcMat.cols !== targetW || srcMat.rows !== targetH) {
+        cv.resize(srcMat, base, dsize, 0, 0, cv.INTER_CUBIC);
+      } else {
+        base = srcMat.clone();
+      }
+
+      warped = new cv.Mat();
+      const hasPerspectiveTerms =
+        Math.abs(totalInvMat3[6]) > 1e-9 || Math.abs(totalInvMat3[7]) > 1e-9;
+
+      if (hasPerspectiveTerms) {
+        mWarp = cv.matFromArray(3, 3, cv.CV_64F, Array.from(totalInvMat3));
+        cv.warpPerspective(
+          base,
+          warped,
+          mWarp,
+          dsize,
+          cv.INTER_CUBIC | cv.WARP_INVERSE_MAP,
+          cv.BORDER_REPLICATE,
+        );
+      } else {
+        mWarp = cv.matFromArray(2, 3, cv.CV_64F, [
+          totalInvMat3[0],
+          totalInvMat3[1],
+          totalInvMat3[2],
+          totalInvMat3[3],
+          totalInvMat3[4],
+          totalInvMat3[5],
+        ]);
+        cv.warpAffine(
+          base,
+          warped,
+          mWarp,
+          dsize,
+          cv.INTER_CUBIC | cv.WARP_INVERSE_MAP,
+          cv.BORDER_REPLICATE,
+        );
+      }
+
+      return warped;
+    } catch (err) {
+      S.safeDeleteCvObjects(warped);
+      throw err;
+    } finally {
+      S.safeDeleteCvObjects(base, mWarp);
+    }
+  }
+
+  /**
+   * Proyecta la máscara dilatada de la portada al espacio de la imagen limpia
+   * original para que Waifu2x procese solo las teselas que cubren el parche.
+   */
+  function buildCleanRoiMask(
+    maskBin,
+    coverW,
+    coverH,
+    cleanW,
+    cleanH,
+    totalInvMat3,
+    padPx,
+  ) {
+    const S = window.AppShared;
+    let smallMask = null;
+    let dilated = null;
+    let kernel = null;
+    let roiMat = null;
+    let mForward = null;
+
+    try {
+      // Dilatar sobre versión reducida (0.25x) con MORPH_RECT separable (<5 ms vs decenas de segundos con elipse gigante)
+      const downScale = 0.25;
+      const sw = Math.max(32, Math.round(coverW * downScale));
+      const sh = Math.max(32, Math.round(coverH * downScale));
+      smallMask = new cv.Mat();
+      cv.resize(maskBin, smallMask, new cv.Size(sw, sh), 0, 0, cv.INTER_AREA);
+      cv.threshold(smallMask, smallMask, 1, 255, cv.THRESH_BINARY);
+
+      const rad = Math.max(2, Math.ceil(padPx * downScale) + 2);
+      kernel = cv.getStructuringElement(
+        cv.MORPH_RECT,
+        new cv.Size(rad * 2 + 1, rad * 2 + 1),
+      );
+      dilated = new cv.Mat();
+      cv.dilate(smallMask, dilated, kernel);
+
+      // Mapear coordenadas smallMask -> cover -> baseClean -> clean
+      const smallToCover = new Float64Array([
+        coverW / sw, 0, 0,
+        0, coverH / sh, 0,
+        0, 0, 1,
+      ]);
+      const baseToClean = new Float64Array([
+        cleanW / Math.max(1, coverW), 0, 0,
+        0, cleanH / Math.max(1, coverH), 0,
+        0, 0, 1,
+      ]);
+      const smallToClean = mat3Mul(baseToClean, mat3Mul(totalInvMat3, smallToCover));
+      mForward = cv.matFromArray(3, 3, cv.CV_64F, Array.from(smallToClean));
+
+      roiMat = new cv.Mat();
+      cv.warpPerspective(
+        dilated,
+        roiMat,
+        mForward,
+        new cv.Size(cleanW, cleanH),
+        cv.INTER_NEAREST,
+        cv.BORDER_CONSTANT,
+        new cv.Scalar(0),
+      );
+
+      if (cv.countNonZero(roiMat) === 0) {
+        return null;
+      }
+
+      return {
+        data: new Uint8Array(roiMat.data),
+        width: cleanW,
+        height: cleanH,
+      };
+    } catch (err) {
+      console.warn("[CleanerTool] No se pudo construir ROI de máscara:", err);
+      return null;
+    } finally {
+      S.safeDeleteCvObjects(smallMask, dilated, kernel, roiMat, mForward);
+    }
+  }
+
   async function alignCleanImage({
     srcCover,
     srcClean,
@@ -2287,6 +2425,7 @@ window.CleanerTool = (function () {
     offsetY,
     dilatePx,
     blurSigma,
+    skipFinalWarp = false,
   }) {
     const S = window.AppShared;
     const w = srcCover.cols;
@@ -2554,46 +2693,12 @@ window.CleanerTool = (function () {
         );
       }
 
-      // Resampleo único final
-      alignedClean = new cv.Mat();
-      const hasPerspectiveTerms =
-        Math.abs(totalInvMat3[6]) > 1e-9 || Math.abs(totalInvMat3[7]) > 1e-9;
-
-      if (hasPerspectiveTerms) {
-        const mWarp = cv.matFromArray(
-          3,
-          3,
-          cv.CV_64F,
-          Array.from(totalInvMat3),
-        );
-        cv.warpPerspective(
-          baseClean,
-          alignedClean,
-          mWarp,
-          dsize,
-          cv.INTER_CUBIC | cv.WARP_INVERSE_MAP,
-          cv.BORDER_REPLICATE,
-        );
-        mWarp.delete();
-      } else {
-        const mWarp = cv.matFromArray(2, 3, cv.CV_64F, [
-          totalInvMat3[0],
-          totalInvMat3[1],
-          totalInvMat3[2],
-          totalInvMat3[3],
-          totalInvMat3[4],
-          totalInvMat3[5],
-        ]);
-        cv.warpAffine(
-          baseClean,
-          alignedClean,
-          mWarp,
-          dsize,
-          cv.INTER_CUBIC | cv.WARP_INVERSE_MAP,
-          cv.BORDER_REPLICATE,
-        );
-        mWarp.delete();
+      if (skipFinalWarp) {
+        return { alignedClean: null, metrics, totalInvMat3 };
       }
+
+      // Resampleo único final
+      alignedClean = warpWithTotalInvMat(baseClean, w, h, totalInvMat3);
 
       // Etapa 3 opcional: Refinamiento Local por Región (ECC traslación ±4px)
       if (enableLocalRefine && alignMode !== "direct") {
@@ -2612,7 +2717,7 @@ window.CleanerTool = (function () {
         );
       }
 
-      return { alignedClean, metrics };
+      return { alignedClean, metrics, totalInvMat3 };
     } finally {
       S.safeDeleteCvObjects(
         baseClean,
@@ -3449,11 +3554,11 @@ window.CleanerTool = (function () {
     const useWaifu2x =
       document.getElementById("paramWaifu2x")?.checked ?? false;
     const waifu2xScale =
-      document.getElementById("paramWaifu2xScale")?.value || "2x";
+      document.getElementById("paramWaifu2xScale")?.value || "auto";
     const waifu2xNoise =
       document.getElementById("paramWaifu2xNoise")?.value || "2";
     const waifu2xModel =
-      document.getElementById("paramWaifu2xModel")?.value || "cunet";
+      document.getElementById("paramWaifu2xModel")?.value || "swin_unet_art";
 
     let srcCover = null;
     let srcClean = null;
@@ -3470,45 +3575,39 @@ window.CleanerTool = (function () {
     let compCentroids = null;
 
     try {
-      let cleanInputForCv = imgClean;
-
+      let effectiveScale = null;
       if (useWaifu2x && typeof Waifu2xEngine !== "undefined") {
-        S.log(
-          `Ejecutando Waifu2x en la imagen limpia (${waifu2xModel}, Ruido: ${waifu2xNoise}, Escala: ${waifu2xScale})...`,
-          "info",
-          MODE,
-        );
-        await S.yieldToUI();
-        try {
-          cleanInputForCv = await Waifu2xEngine.processImage(
-            imgClean,
-            {
-              model: waifu2xModel,
-              noise: waifu2xNoise,
-              scale: waifu2xScale,
-              tileSize: 256,
-              overlap: 16,
-            },
-            (_percent, statusMsg) => {
-              S.log(`[Waifu2x] ${statusMsg}`, "info", MODE);
-            },
-          );
+        let candidateScale = waifu2xScale;
+        if (waifu2xScale === "auto") {
+          const ratioW =
+            imgOriginal.naturalWidth / Math.max(1, imgClean.naturalWidth);
+          const ratioH =
+            imgOriginal.naturalHeight / Math.max(1, imgClean.naturalHeight);
+          const ratio = Math.max(ratioW, ratioH);
+          if (ratio <= 1.05) {
+            candidateScale = "1x";
+          } else if (ratio <= 2.05) {
+            candidateScale = "2x";
+          } else {
+            candidateScale = "4x";
+          }
           S.log(
-            "Waifu2x finalizado correctamente del lado del cliente.",
-            "success",
-            MODE,
-          );
-          await S.yieldToUI();
-        } catch (e) {
-          const errMsg =
-            e && (e.message || e.stack) ? e.message || e.stack : String(e);
-          S.log(`Error al ejecutar Waifu2x: ${errMsg}`, "error", MODE);
-          S.log(
-            "[!] Continuando proceso con la imagen limpia original...",
+            `Escala automática seleccionada: ${candidateScale} (limpia ${imgClean.naturalWidth}×${imgClean.naturalHeight} → portada ${imgOriginal.naturalWidth}×${imgOriginal.naturalHeight})`,
             "info",
             MODE,
           );
-          cleanInputForCv = imgClean;
+        } else if (waifu2xScale === "none") {
+          candidateScale = "1x";
+        }
+
+        if (candidateScale === "1x" && waifu2xNoise === "none") {
+          S.log(
+            "Waifu2x omitido: escala 1x sin reducción de ruido no modifica la imagen.",
+            "info",
+            MODE,
+          );
+        } else {
+          effectiveScale = candidateScale;
         }
       }
 
@@ -3520,7 +3619,6 @@ window.CleanerTool = (function () {
       await S.yieldToUI();
 
       srcCover = cv.imread(imgOriginal);
-      srcClean = cv.imread(cleanInputForCv);
       srcMask = cv.imread(imgMask);
 
       grayCover = new cv.Mat();
@@ -3599,22 +3697,172 @@ window.CleanerTool = (function () {
         ) - 1,
       );
 
-      // 1. Alineación híbrida
-      const alignOut = await alignCleanImage({
-        srcCover,
-        srcClean,
-        grayCover,
-        invMask,
-        maskBin,
-        alignMode,
-        enableLocalRefine,
-        offsetX,
-        offsetY,
-        dilatePx,
-        blurSigma,
-      });
-      alignedClean = alignOut.alignedClean;
-      const metrics = alignOut.metrics;
+      let metrics;
+      const canUseMaskRoi =
+        Boolean(effectiveScale) &&
+        colorScope !== "global" &&
+        regionsCount > 0;
+
+      const onWaifuProgress = (_percent, statusMsg, isTileProgress) => {
+        if (isTileProgress) {
+          S.logProgress(`[Waifu2x] ${statusMsg}`, MODE);
+        } else {
+          S.log(`[Waifu2x] ${statusMsg}`, "info", MODE);
+        }
+      };
+
+      if (canUseMaskRoi) {
+        // 1A. Alineación previa sobre la imagen limpia original para proyectar ROI exacto
+        srcClean = cv.imread(imgClean);
+        const alignOut = await alignCleanImage({
+          srcCover,
+          srcClean,
+          grayCover,
+          invMask,
+          maskBin,
+          alignMode,
+          enableLocalRefine: false,
+          offsetX,
+          offsetY,
+          dilatePx,
+          blurSigma,
+          skipFinalWarp: true,
+        });
+        metrics = alignOut.metrics;
+
+        const roiPad = Math.max(
+          24,
+          dilatePx +
+            Math.ceil(blurSigma * 3) +
+            (blendMode === "multiband" ? 36 : 16) +
+            24,
+        );
+        const roiMask = buildCleanRoiMask(
+          maskBin,
+          w,
+          h,
+          imgClean.naturalWidth,
+          imgClean.naturalHeight,
+          alignOut.totalInvMat3,
+          roiPad,
+        );
+
+        S.log(
+          `Ejecutando Waifu2x optimizado por ROI en la imagen limpia (Modelo: ${waifu2xModel}, Ruido: ${waifu2xNoise}, Escala: ${effectiveScale})...`,
+          "info",
+          MODE,
+        );
+        await S.yieldToUI();
+
+        try {
+          const waifuCanvas = await Waifu2xEngine.processImage(
+            imgClean,
+            {
+              model: waifu2xModel,
+              noise: waifu2xNoise,
+              scale: effectiveScale,
+              roiMask,
+            },
+            onWaifuProgress,
+          );
+          S.log(
+            `Waifu2x finalizado correctamente (${waifuCanvas.width}×${waifuCanvas.height}px).`,
+            "success",
+            MODE,
+          );
+          await S.yieldToUI();
+          S.safeDeleteCvObjects(srcClean);
+          srcClean = cv.imread(waifuCanvas);
+        } catch (e) {
+          const errMsg =
+            e && (e.message || e.stack) ? e.message || e.stack : String(e);
+          S.log(`Error al ejecutar Waifu2x: ${errMsg}`, "error", MODE);
+          S.log(
+            "[!] Continuando proceso con la imagen limpia original...",
+            "info",
+            MODE,
+          );
+        }
+
+        // Resampleo único final con la misma matriz exacta
+        alignedClean = warpWithTotalInvMat(
+          srcClean,
+          w,
+          h,
+          alignOut.totalInvMat3,
+        );
+
+        if (enableLocalRefine && alignMode !== "direct") {
+          S.log(
+            "Etapa 3: refinamiento local por región independiente...",
+            "info",
+            MODE,
+          );
+          await S.yieldToUI();
+          metrics.localRegionsAdjusted = refineAlignmentPerRegion(
+            grayCover,
+            alignedClean,
+            maskBin,
+            dilatePx,
+            blurSigma,
+          );
+        }
+      } else {
+        // 1B. Flujo completo (sin Waifu2x o con colorScope === "global")
+        let cleanInputForCv = imgClean;
+        if (effectiveScale) {
+          S.log(
+            `Ejecutando Waifu2x en la imagen limpia (Modelo: ${waifu2xModel}, Ruido: ${waifu2xNoise}, Escala: ${effectiveScale})...`,
+            "info",
+            MODE,
+          );
+          await S.yieldToUI();
+          try {
+            cleanInputForCv = await Waifu2xEngine.processImage(
+              imgClean,
+              {
+                model: waifu2xModel,
+                noise: waifu2xNoise,
+                scale: effectiveScale,
+              },
+              onWaifuProgress,
+            );
+            S.log(
+              `Waifu2x finalizado correctamente (${cleanInputForCv.width}×${cleanInputForCv.height}px).`,
+              "success",
+              MODE,
+            );
+            await S.yieldToUI();
+          } catch (e) {
+            const errMsg =
+              e && (e.message || e.stack) ? e.message || e.stack : String(e);
+            S.log(`Error al ejecutar Waifu2x: ${errMsg}`, "error", MODE);
+            S.log(
+              "[!] Continuando proceso con la imagen limpia original...",
+              "info",
+              MODE,
+            );
+            cleanInputForCv = imgClean;
+          }
+        }
+
+        srcClean = cv.imread(cleanInputForCv);
+        const alignOut = await alignCleanImage({
+          srcCover,
+          srcClean,
+          grayCover,
+          invMask,
+          maskBin,
+          alignMode,
+          enableLocalRefine,
+          offsetX,
+          offsetY,
+          dilatePx,
+          blurSigma,
+        });
+        alignedClean = alignOut.alignedClean;
+        metrics = alignOut.metrics;
+      }
 
       // 2. Ajuste de color
       colorMatchedClean = await applyColorAdjustment({

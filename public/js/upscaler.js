@@ -304,10 +304,11 @@ window.UpscalerTool = (function () {
       100,
       parseInt(targetResInput?.value || "1400", 10) || 1400,
     );
-    const wScale = document.getElementById("paramWaifu2xScale")?.value || "2x";
+    const wScale =
+      document.getElementById("paramWaifu2xScale")?.value || "auto";
     const wNoise = document.getElementById("paramWaifu2xNoise")?.value || "2";
     const wModel =
-      document.getElementById("paramWaifu2xModel")?.value || "cunet";
+      document.getElementById("paramWaifu2xModel")?.value || "swin_unet_art";
 
     processedResults.forEach(revokeResultUrls);
     processedResults = [];
@@ -376,37 +377,74 @@ window.UpscalerTool = (function () {
 
           let currentCanvas = origCanvas;
           let wasProcessed = false;
+          let effectiveScale = null;
 
-          if (wScale !== "none" && wScale !== "1x") {
+          if (wScale === "auto") {
             if (relevantOriginalDim >= targetRes) {
               S.log(
                 `La dimensión original (${relevantOriginalDim}px) ya es igual o mayor al objetivo (${targetRes}px). Se omite Waifu2x.`,
                 "info",
                 MODE,
               );
-            } else {
+            } else if (relevantOriginalDim * 2 >= targetRes) {
+              effectiveScale = "2x";
               S.log(
-                `Aplicando Waifu2x (Modelo: ${wModel}, Ruido: ${wNoise}, Escala: ${wScale})...`,
+                `Escala automática seleccionada: 2x (${relevantOriginalDim}px → objetivo ${targetRes}px).`,
                 "info",
                 MODE,
               );
-              await S.yieldToUI(10);
-
-              currentCanvas = await Waifu2xEngine.processImage(
-                origCanvas,
-                {
-                  model: wModel,
-                  noise: wNoise,
-                  scale: wScale,
-                  tileSize: 256,
-                  overlap: 16,
-                },
-                (_percent, msg) => {
-                  S.log(`[Waifu2x] ${msg}`, "info", MODE);
-                },
+            } else {
+              effectiveScale = "4x";
+              S.log(
+                `Escala automática seleccionada: 4x (${relevantOriginalDim}px → objetivo ${targetRes}px).`,
+                "info",
+                MODE,
               );
-              wasProcessed = true;
             }
+          } else if (wScale === "1x" || wScale === "none") {
+            if (wNoise === "none") {
+              S.log(
+                "Escala 1x sin reducción de ruido: se omite Waifu2x.",
+                "info",
+                MODE,
+              );
+            } else {
+              effectiveScale = "1x";
+            }
+          } else if (relevantOriginalDim >= targetRes) {
+            S.log(
+              `La dimensión original (${relevantOriginalDim}px) ya es igual o mayor al objetivo (${targetRes}px). Se omite Waifu2x.`,
+              "info",
+              MODE,
+            );
+          } else {
+            effectiveScale = wScale;
+          }
+
+          if (effectiveScale) {
+            S.log(
+              `Aplicando Waifu2x (Modelo: ${wModel}, Ruido: ${wNoise}, Escala: ${effectiveScale})...`,
+              "info",
+              MODE,
+            );
+            await S.yieldToUI(10);
+
+            currentCanvas = await Waifu2xEngine.processImage(
+              origCanvas,
+              {
+                model: wModel,
+                noise: wNoise,
+                scale: effectiveScale,
+              },
+              (_percent, msg, isTileProgress) => {
+                if (isTileProgress) {
+                  S.logProgress(`[Waifu2x] ${msg}`, MODE);
+                } else {
+                  S.log(`[Waifu2x] ${msg}`, "info", MODE);
+                }
+              },
+            );
+            wasProcessed = true;
           }
 
           const waifuW = currentCanvas.width;

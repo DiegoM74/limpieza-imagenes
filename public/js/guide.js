@@ -252,57 +252,72 @@ window.AppGuide = (function () {
         },
         {
           id: "guideWaifu2xScale",
-          header: "Aumento de Resolución (Escala 2x / 4x)",
-          desc: "Multiplicador de dimensiones para escalar la imagen mediante red neuronal.",
+          header: "Aumento de Resolución (Automático / 1x / 2x / 4x)",
+          badge: "Automático Recomendado",
+          desc: "Multiplicador de dimensiones para la red neuronal. Los modelos Swin-UNet ejecutan 4x de forma nativa en una sola pasada y preservan automáticamente la transparencia (canal alfa).",
           list: [
             {
-              strong: "Ninguno (1x):",
-              text: "En limpieza evita escalado; en el escalador por lotes omite el paso neuronal y solo aplica ajuste de resolución si excede el objetivo.",
+              strong: "Automático (Recomendado):",
+              text: "En Escalado por Lotes decide por cada imagen si omitir Waifu2x (ya cumple el objetivo), usar 2x o usar 4x para alcanzar la resolución deseada sin sobreescalado innecesario. En Limpieza de Portadas elige 1x, 2x o 4x comparando la imagen limpia contra la portada original.",
             },
             {
-              strong: "2x (Recomendado):",
+              strong: "Solo reducción de ruido (1x):",
+              text: "Conserva las dimensiones originales aplicando únicamente eliminación de artefactos y ruido (siempre que la reducción de ruido no sea Ninguno).",
+            },
+            {
+              strong: "2x:",
               text: "Duplica ancho y alto (4 veces más píxeles). Equilibrio ideal entre velocidad y nitidez.",
             },
             {
               strong: "4x:",
-              text: "Cuadruplica dimensiones mediante pasadas secuenciales 2x. Útil para ilustraciones muy pequeñas o impresiones exigentes.",
+              text: "Cuadruplica dimensiones (nativo en una sola pasada con Swin-UNet; doble pasada 2x en CUNet). Útil para ilustraciones o logos pequeños.",
             },
           ],
         },
         {
           id: "guideWaifu2xNoise",
-          header: "Reducción de Ruido (Niveles 1, 2 y 3)",
+          header: "Reducción de Ruido (Niveles 0, 1, 2 y 3)",
           desc: "Nivel de eliminación de artefactos JPEG, compresión o distorsión producida por motores de IA.",
           list: [
             {
               strong: "Ninguno:",
-              text: "Mantiene la textura y el grano original de la imagen.",
+              text: "Mantiene la textura y el grano original sin aplicar denoise.",
             },
             {
-              strong: "Nivel 1:",
-              text: "Limpieza leve para imágenes de alta calidad con mínimo ruido.",
+              strong: "Nivel 0 (Muy leve):",
+              text: "Limpieza mínima para ilustraciones muy limpias donde solo se desea pulir micro-artefactos sin tocar el trazo.",
+            },
+            {
+              strong: "Nivel 1 (Leve):",
+              text: "Limpieza suave para imágenes de alta calidad con ruido ligero.",
             },
             {
               strong: "Nivel 2 (Recomendado):",
               text: "Eliminación equilibrada de artefactos sin perder detalle en líneas finas.",
             },
             {
-              strong: "Nivel 3:",
+              strong: "Nivel 3 (Fuerte):",
               text: "Limpieza intensa para imágenes con alto nivel de ruido o compresión visible.",
             },
           ],
         },
         {
           id: "guideWaifu2xModel",
-          header: "Modelo Waifu2x (models-cunet vs models-upconv_7_anime)",
+          header: "Modelo Waifu2x (Swin-UNet Art, Art Scan y CUNet)",
+          badge: "Descarga con caché",
+          desc: "Los modelos ONNX se descargan bajo demanda desde Cloudflare R2 (usando automáticamente precisión FP16 en GPUs WebGPU compatibles con fallback a FP32) y quedan guardados en la caché del navegador para ejecuciones posteriores.",
           list: [
             {
-              strong: "models-cunet (Recomendado):",
-              text: "Red neuronal convolucional U-Net de alta precisión. Excelente en preservación de detalles, ojos, cabello y coloreado en novelas ligeras e ilustraciones.",
+              strong: "Swin-UNet Art (Recomendado):",
+              text: "Arquitectura moderna Transformer + U-Net con soporte 4x nativo. Máxima fidelidad en trazos finos, ojos, cabello y degradados de novelas ligeras.",
             },
             {
-              strong: "models-upconv_7_anime:",
-              text: "Modelo clásico UpConv de 7 capas. Más ligero pero menos preciso en degradados complejos.",
+              strong: "Swin-UNet Art Scan (Scans / Manga):",
+              text: "Variante Swin-UNet entrenada específicamente para ilustraciones escaneadas, tramas de impresión, manga y compresión agresiva.",
+            },
+            {
+              strong: "CUNet Art (Rápido / Ligero):",
+              text: "Red convolucional U-Net clásica más liviana. Recomendada si tu navegador no soporta WebGPU (ejecución por CPU/WASM) o para lotes muy grandes.",
             },
           ],
         },

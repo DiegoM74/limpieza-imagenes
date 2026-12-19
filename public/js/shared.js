@@ -20,9 +20,14 @@ window.AppShared = (function () {
     upscaler: "",
   };
 
+  const progressActiveByMode = {
+    cleaner: false,
+    upscaler: false,
+  };
+
   const waifu2xStateByMode = {
-    cleaner: { scale: "2x", noise: "2", model: "cunet" },
-    upscaler: { scale: "2x", noise: "2", model: "cunet" },
+    cleaner: { scale: "auto", noise: "2", model: "swin_unet_art" },
+    upscaler: { scale: "auto", noise: "2", model: "swin_unet_art" },
   };
 
   const modeHandlers = {};
@@ -246,6 +251,35 @@ window.AppShared = (function () {
 
     const line = `${prefix} ${msg}\n`;
     logsByMode[targetMode] = (logsByMode[targetMode] || "") + line;
+    progressActiveByMode[targetMode] = false;
+
+    if (targetMode === activeMode) {
+      const consoleBox = document.getElementById("consoleOutput");
+      if (consoleBox) {
+        consoleBox.hidden = false;
+        consoleBox.textContent = logsByMode[targetMode];
+        consoleBox.scrollTop = consoleBox.scrollHeight;
+      }
+    }
+  }
+
+  /**
+   * Actualiza la última línea de progreso en sitio (evita spam de decenas de
+   * líneas de teselas y reduce trabajo de layout en el DOM).
+   */
+  function logProgress(msg, targetMode = activeMode) {
+    const line = `[*] ${msg}\n`;
+    const current = logsByMode[targetMode] || "";
+
+    if (progressActiveByMode[targetMode] && current.length > 0) {
+      const trimmed = current.endsWith("\n") ? current.slice(0, -1) : current;
+      const lastNl = trimmed.lastIndexOf("\n");
+      const base = lastNl >= 0 ? trimmed.slice(0, lastNl + 1) : "";
+      logsByMode[targetMode] = base + line;
+    } else {
+      logsByMode[targetMode] = current + line;
+      progressActiveByMode[targetMode] = true;
+    }
 
     if (targetMode === activeMode) {
       const consoleBox = document.getElementById("consoleOutput");
@@ -259,6 +293,7 @@ window.AppShared = (function () {
 
   function clearLog(targetMode = activeMode) {
     logsByMode[targetMode] = "";
+    progressActiveByMode[targetMode] = false;
     if (targetMode === activeMode) {
       const consoleBox = document.getElementById("consoleOutput");
       if (consoleBox) {
@@ -511,13 +546,19 @@ window.AppShared = (function () {
 
       if (viewMode === "split") {
         if (imgDiffEl) imgDiffEl.hidden = true;
+        if (imgBeforeEl) imgBeforeEl.hidden = false;
         imgAfterEl.hidden = false;
         updateSliderPosition();
       } else if (viewMode === "toggle") {
         if (imgDiffEl) imgDiffEl.hidden = true;
+        if (imgBeforeEl) {
+          imgBeforeEl.style.clipPath = "none";
+          imgBeforeEl.hidden = !showingOriginal;
+        }
         imgAfterEl.style.clipPath = "none";
         imgAfterEl.hidden = showingOriginal;
       } else if (viewMode === "diff") {
+        if (imgBeforeEl) imgBeforeEl.hidden = true;
         imgAfterEl.hidden = true;
         if (imgDiffEl) imgDiffEl.hidden = false;
       }
@@ -564,6 +605,9 @@ window.AppShared = (function () {
       const localX = (screenX - panX) / scale;
       const localPercent = Math.max(0, Math.min(100, (localX / imgW) * 100));
 
+      if (imgBeforeEl) {
+        imgBeforeEl.style.clipPath = `inset(0 ${100 - localPercent}% 0 0)`;
+      }
       imgAfterEl.style.clipPath = `inset(0 0 0 ${localPercent}%)`;
     }
 
@@ -750,6 +794,7 @@ window.AppShared = (function () {
     setProcessHandler,
     setBusy,
     log,
+    logProgress,
     clearLog,
     yieldToUI,
     formatBytes,

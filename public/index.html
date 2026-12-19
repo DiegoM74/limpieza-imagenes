@@ -645,8 +645,9 @@
             <div class="controlRow">
               <label for="paramWaifu2xScale">Aumento de resolución:</label>
               <select id="paramWaifu2xScale" name="paramWaifu2xScale">
-                <option value="none">Ninguno (1x)</option>
-                <option value="2x" selected>2x (Recomendado)</option>
+                <option value="auto" selected>Automático (Recomendado)</option>
+                <option value="1x">Solo reducción de ruido (1x)</option>
+                <option value="2x">2x</option>
                 <option value="4x">4x</option>
               </select>
               <button
@@ -664,9 +665,10 @@
               <label for="paramWaifu2xNoise">Reducción de Ruido:</label>
               <select id="paramWaifu2xNoise" name="paramWaifu2xNoise">
                 <option value="none">Ninguno</option>
-                <option value="1">Nivel 1</option>
+                <option value="0">Nivel 0 (Muy leve)</option>
+                <option value="1">Nivel 1 (Leve)</option>
                 <option value="2" selected>Nivel 2 (Recomendado)</option>
-                <option value="3">Nivel 3</option>
+                <option value="3">Nivel 3 (Fuerte)</option>
               </select>
               <button
                 type="button"
@@ -682,10 +684,13 @@
             <div class="controlRow">
               <label for="paramWaifu2xModel">Modelo Waifu2x:</label>
               <select id="paramWaifu2xModel" name="paramWaifu2xModel">
-                <option value="cunet" selected>
-                  models-cunet (Ilustraciones/LN)
+                <option value="swin_unet_art" selected>
+                  Swin-UNet Art (Recomendado)
                 </option>
-                <option value="upconv">models-upconv_7_anime</option>
+                <option value="swin_unet_art_scan">
+                  Swin-UNet Art Scan (Scans / Manga)
+                </option>
+                <option value="cunet_art">CUNet Art (Rápido / Ligero)</option>
               </select>
               <button
                 type="button"
@@ -1758,22 +1763,14 @@
       referrerpolicy="no-referrer"
     ></script>
 
-    <!-- ONNX Runtime Web con soporte WebGPU y WASM -->
-    <script
-      defer
-      fetchpriority="low"
-      src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"
-      integrity="sha384-kLVmxu3ZkURUzln+3FiMoTAFDFOD8PoImWtQkQG9BudtlZyzyFAfNErJUTSB7at7"
-      crossorigin="anonymous"
-      referrerpolicy="no-referrer"
-    ></script>
-    <script defer src="js/waifu2x-engine.js?v=2.1"></script>
+    <!-- Motor Waifu2x Client-Side (ONNX Runtime Web 1.31.1 en Web Worker dedicado) -->
+    <script defer src="js/waifu2x-engine.js?v=3.3"></script>
 
     <!-- Módulos de la aplicación -->
-    <script defer src="js/shared.js?v=4.0"></script>
-    <script defer src="js/guide.js?v=4.0"></script>
-    <script defer src="js/cleaner.js?v=4.1"></script>
-    <script defer src="js/upscaler.js?v=4.0"></script>
+    <script defer src="js/shared.js?v=4.3"></script>
+    <script defer src="js/guide.js?v=4.3"></script>
+    <script defer src="js/cleaner.js?v=4.3"></script>
+    <script defer src="js/upscaler.js?v=4.3"></script>
 
     <!-- OpenCV.js (URL mutable 4.x sin CORS: omitir integrity y crossorigin) -->
     <script
